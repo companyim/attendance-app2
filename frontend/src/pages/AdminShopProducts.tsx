@@ -16,8 +16,44 @@ interface Product {
 
 const DEFAULT_CATEGORIES = ['문구', '간식', '장난감', '쿠폰', '기타'];
 
+const SORT_OPTIONS = [
+  { value: 'category', label: '카테고리순' },
+  { value: 'latest', label: '최신순' },
+  { value: 'priceAsc', label: '가격 낮은순' },
+  { value: 'priceDesc', label: '가격 높은순' },
+  { value: 'name', label: '이름순' },
+] as const;
+
+type SortKey = (typeof SORT_OPTIONS)[number]['value'];
+
+function sortProducts(list: Product[], sortBy: SortKey): Product[] {
+  const sorted = [...list];
+  switch (sortBy) {
+    case 'category':
+      sorted.sort(
+        (a, b) =>
+          a.category.localeCompare(b.category, 'ko') || a.name.localeCompare(b.name, 'ko')
+      );
+      break;
+    case 'priceAsc':
+      sorted.sort((a, b) => a.talentPrice - b.talentPrice);
+      break;
+    case 'priceDesc':
+      sorted.sort((a, b) => b.talentPrice - a.talentPrice);
+      break;
+    case 'name':
+      sorted.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+      break;
+    default:
+      break;
+  }
+  return sorted;
+}
+
 export default function AdminShopProducts() {
   const [products, setProducts] = useState<Product[]>([]);
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [sortBy, setSortBy] = useState<SortKey>('category');
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
@@ -135,6 +171,14 @@ export default function AdminShopProducts() {
     }
   };
 
+  const categories = Array.from(new Set(products.map(p => p.category))).sort((a, b) =>
+    a.localeCompare(b, 'ko')
+  );
+  const visible = sortProducts(
+    categoryFilter ? products.filter(p => p.category === categoryFilter) : products,
+    sortBy
+  );
+
   return (
     <div>
       <div className="flex justify-between items-center mb-4">
@@ -142,13 +186,34 @@ export default function AdminShopProducts() {
         <Button onClick={() => openModal()}>상품 추가</Button>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <select
+          value={categoryFilter}
+          onChange={e => setCategoryFilter(e.target.value)}
+          className="p-2 border rounded-lg text-sm"
+          aria-label="카테고리 필터"
+        >
+          <option value="">전체 카테고리</option>
+          {categories.map(c => <option key={c} value={c}>{c}</option>)}
+        </select>
+        <select
+          value={sortBy}
+          onChange={e => setSortBy(e.target.value as SortKey)}
+          className="p-2 border rounded-lg text-sm"
+          aria-label="정렬 기준"
+        >
+          {SORT_OPTIONS.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+        </select>
+        <span className="text-sm text-gray-400">{visible.length}개</span>
+      </div>
+
       {loading ? (
         <div className="text-center py-8">로딩 중...</div>
-      ) : products.length === 0 ? (
+      ) : visible.length === 0 ? (
         <div className="text-center py-8 text-gray-400">등록된 상품이 없습니다.</div>
       ) : (
         <div className="space-y-2">
-          {products.map(product => (
+          {visible.map(product => (
             <div key={product.id} className={`bg-white rounded-lg shadow-sm p-4 border ${!product.isActive ? 'opacity-50' : ''}`}>
               <div className="flex items-center gap-4">
                 <div className="w-14 h-14 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden">

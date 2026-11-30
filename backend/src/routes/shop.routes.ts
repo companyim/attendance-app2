@@ -5,6 +5,8 @@ import { requireStudent } from '../middleware/studentAuth.middleware';
 
 const router = Router();
 
+router.get('/status', shopController.getShopStatus);
+
 router.get('/products', shopController.getProducts);
 router.get('/products/categories', shopController.getCategories);
 router.get('/products/:id', shopController.getProduct);
@@ -12,6 +14,7 @@ router.get('/products/:id', shopController.getProduct);
 router.post('/orders', requireStudent, shopController.createOrder);
 router.get('/orders/my', requireStudent, shopController.getMyOrders);
 
+router.put('/status', requireAdmin, shopController.updateShopStatus);
 router.post('/products', requireAdmin, shopController.createProduct);
 router.put('/products/:id', requireAdmin, shopController.updateProduct);
 router.delete('/products/:id', requireAdmin, shopController.deleteProduct);

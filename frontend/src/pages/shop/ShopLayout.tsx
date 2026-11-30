@@ -3,11 +3,15 @@ import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useShop } from '../../contexts/ShopContext';
 
 export default function ShopLayout() {
-  const { student, cart, logout } = useShop();
+  const { student, cart, logout, shopStatus, refreshShopStatus } = useShop();
   const location = useLocation();
   const navigate = useNavigate();
 
   const isActive = (path: string) => location.pathname === path;
+
+  useEffect(() => {
+    refreshShopStatus();
+  }, [refreshShopStatus]);
 
   useEffect(() => {
     if (!student && !location.pathname.includes('/login')) {
@@ -25,7 +29,10 @@ export default function ShopLayout() {
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
           <Link to="/shop" className="flex items-center gap-2">
             <span className="text-2xl">🪙</span>
-            <span className="text-lg font-bold text-amber-700">달란트 상점</span>
+            <span className="text-lg font-bold text-amber-700">은총쇼핑몰</span>
+            {!shopStatus.isOpen && (
+              <span className="text-xs px-2 py-0.5 rounded-full bg-gray-200 text-gray-600">닫힘</span>
+            )}
           </Link>
 
           {student && (

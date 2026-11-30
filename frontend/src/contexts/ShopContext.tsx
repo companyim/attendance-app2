@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import shopApi from '../services/shopApi';
 
 interface StudentInfo {
@@ -18,10 +18,18 @@ interface CartItem {
   stock: number;
 }
 
+interface ShopStatus {
+  isOpen: boolean;
+  closedMessage: string | null;
+}
+
 interface ShopContextType {
   student: StudentInfo | null;
   cart: CartItem[];
   cartTotal: number;
+  shopStatus: ShopStatus;
+  shopStatusLoaded: boolean;
+  refreshShopStatus: () => Promise<void>;
   login: (name: string, grade: string) => Promise<void>;
   logout: () => void;
   refreshStudent: () => Promise<void>;
@@ -43,9 +51,23 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     return saved ? JSON.parse(saved) : [];
   });
 
+  const [shopStatus, setShopStatus] = useState<ShopStatus>({ isOpen: true, closedMessage: null });
+  const [shopStatusLoaded, setShopStatusLoaded] = useState(false);
+
   useEffect(() => {
     localStorage.setItem('shopCart', JSON.stringify(cart));
   }, [cart]);
+
+  const refreshShopStatus = useCallback(async () => {
+    try {
+      const res = await shopApi.get('/shop/status');
+      setShopStatus({ isOpen: res.data.isOpen, closedMessage: res.data.closedMessage ?? null });
+    } catch {
+      // 상태를 못 받아오면 열린 것으로 두고, 신청은 서버에서 다시 막힌다
+    } finally {
+      setShopStatusLoaded(true);
+    }
+  }, []);
 
   const cartTotal = cart.reduce((sum, item) => sum + item.talentPrice * item.quantity, 0);
 
@@ -100,7 +122,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   return (
     <ShopContext.Provider
-      value={{ student, cart, cartTotal, login, logout, refreshStudent, addToCart, removeFromCart, updateQuantity, clearCart }}
+      value={{ student, cart, cartTotal, shopStatus, shopStatusLoaded, refreshShopStatus, login, logout, refreshStudent, addToCart, removeFromCart, updateQuantity, clearCart }}
     >
       {children}
     </ShopContext.Provider>

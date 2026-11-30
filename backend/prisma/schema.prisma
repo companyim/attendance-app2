@@ -116,6 +116,16 @@ model TalentTransaction {
   @@map("talent_transactions")
 }
 
+// 쇼핑몰 설정 테이블 (단일 행)
+model ShopSetting {
+  id            String   @id @default("default")
+  isOpen        Boolean  @default(true) @map("is_open")
+  closedMessage String?  @map("closed_message")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("shop_settings")
+}
+
 // 상품 테이블
 model Product {
   id          String   @id @default(uuid())

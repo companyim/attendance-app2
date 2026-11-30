@@ -89,6 +89,105 @@ export default function AdminShopOrders() {
     return `${date.getMonth() + 1}/${date.getDate()} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
   };
 
+  const formatFullDate = (d: string) => {
+    const date = new Date(d);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  };
+
+  const escapeHtml = (value: string) =>
+    value
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+  const handlePrint = () => {
+    const win = window.open('', '_blank', 'width=1000,height=760');
+    if (!win) {
+      alert('팝업이 차단되어 인쇄 창을 열 수 없습니다. 팝업 허용 후 다시 시도해주세요.');
+      return;
+    }
+
+    const filterLabel = STATUS_FILTER.find(f => f.value === filter)?.label || '전체';
+    const totalTalent = orders.reduce((sum, o) => sum + o.totalTalent, 0);
+    const countBy = (status: string) => orders.filter(o => o.status === status).length;
+
+    const rows = orders.map((order, index) => {
+      const items = order.items
+        .map(i => `${escapeHtml(i.product.name)} x${i.quantity}`)
+        .join('<br />');
+      const studentName = order.student.baptismName
+        ? `${order.student.name} (${order.student.baptismName})`
+        : order.student.name;
+
+      return `
+        <tr>
+          <td class="center">${index + 1}</td>
+          <td>${formatFullDate(order.createdAt)}</td>
+          <td>${escapeHtml(order.student.grade)}</td>
+          <td>${escapeHtml(studentName)}</td>
+          <td>${items}</td>
+          <td class="right">${order.totalTalent}</td>
+          <td class="center">${STATUS_LABEL[order.status] || order.status}</td>
+          <td>${order.adminMemo ? escapeHtml(order.adminMemo) : ''}</td>
+          <td class="check"></td>
+        </tr>`;
+    }).join('');
+
+    const html = `<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>은총쇼핑몰 상품 신청 현황</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: 'Malgun Gothic', sans-serif; margin: 24px; color: #111; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    .meta { font-size: 12px; color: #555; margin-bottom: 12px; }
+    .summary { font-size: 13px; margin-bottom: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border: 1px solid #999; padding: 6px 8px; vertical-align: top; }
+    th { background: #f1f1f1; text-align: left; }
+    .center { text-align: center; }
+    .right { text-align: right; }
+    .check { width: 60px; }
+    .empty { text-align: center; padding: 32px; color: #777; }
+    @media print { body { margin: 12mm; } }
+  </style>
+  <script>window.onload = function () { window.print(); };</script>
+</head>
+<body>
+  <h1>은총쇼핑몰 상품 신청 현황</h1>
+  <div class="meta">출력일시 ${formatFullDate(new Date().toISOString())} · 조회 조건 ${escapeHtml(filterLabel)}</div>
+  <div class="summary">
+    총 ${orders.length}건 (대기중 ${countBy('pending')} · 승인 ${countBy('approved')} · 거절 ${countBy('rejected')}) · 달란트 합계 ${totalTalent}
+  </div>
+  ${orders.length === 0 ? '<div class="empty">신청 내역이 없습니다.</div>' : `
+  <table>
+    <thead>
+      <tr>
+        <th class="center">번호</th>
+        <th>신청일시</th>
+        <th>학년</th>
+        <th>이름</th>
+        <th>신청 상품</th>
+        <th class="right">달란트</th>
+        <th class="center">상태</th>
+        <th>메모</th>
+        <th class="center">수령확인</th>
+      </tr>
+    </thead>
+    <tbody>${rows}</tbody>
+  </table>`}
+</body>
+</html>`;
+
+    win.document.write(html);
+    win.document.close();
+    win.focus();
+  };
+
   const pendingCount = orders.filter(o => o.status === 'pending').length;
 
   return (
@@ -100,6 +199,9 @@ export default function AdminShopOrders() {
             <span className="bg-red-500 text-white text-xs px-2 py-1 rounded-full">{pendingCount}건 대기</span>
           )}
         </div>
+        <Button variant="secondary" onClick={handlePrint} disabled={loading}>
+          인쇄
+        </Button>
       </div>
 
       <div className="flex gap-2 mb-4">

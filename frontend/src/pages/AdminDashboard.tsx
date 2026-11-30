@@ -8,6 +8,7 @@ import StudentManagement from './StudentManagement';
 import Statistics from './Statistics';
 import AdminShopProducts from './AdminShopProducts';
 import AdminShopOrders from './AdminShopOrders';
+import ShopStatusControl from '../components/shop/ShopStatusControl';
 import Button from '../components/common/Button';
 
 export default function AdminDashboard() {
@@ -129,19 +130,20 @@ export default function AdminDashboard() {
         </div>
       </div>
       
-      <div className="max-w-7xl mx-auto px-4 mb-4">
+      <div className="max-w-7xl mx-auto px-4 mb-4 grid gap-4 md:grid-cols-2">
         <div
           onClick={() => window.open('/shop/login', '_blank')}
           className="bg-gradient-to-r from-amber-400 to-amber-500 rounded-xl p-4 cursor-pointer hover:from-amber-500 hover:to-amber-600 transition shadow-md"
         >
           <div className="flex items-center justify-between text-white">
             <div>
-              <h3 className="text-lg font-bold">🪙 달란트 상점 미리보기</h3>
-              <p className="text-amber-100 text-sm mt-1">학생이 보는 상점 화면을 새 탭에서 확인합니다</p>
+              <h3 className="text-lg font-bold">🪙 은총쇼핑몰 미리보기</h3>
+              <p className="text-amber-100 text-sm mt-1">학생이 보는 쇼핑몰 화면을 새 탭에서 확인합니다</p>
             </div>
             <span className="text-2xl">→</span>
           </div>
         </div>
+        <ShopStatusControl />
       </div>
 
       <div className="max-w-7xl mx-auto">

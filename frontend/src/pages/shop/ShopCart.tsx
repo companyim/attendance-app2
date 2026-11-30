@@ -4,7 +4,7 @@ import { useShop } from '../../contexts/ShopContext';
 import shopApi from '../../services/shopApi';
 
 export default function ShopCart() {
-  const { cart, cartTotal, student, updateQuantity, removeFromCart, clearCart, refreshStudent } = useShop();
+  const { cart, cartTotal, student, shopStatus, updateQuantity, removeFromCart, clearCart, refreshStudent } = useShop();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
@@ -93,10 +93,17 @@ export default function ShopCart() {
         {insufficientTalent && <p className="text-red-500 text-xs mt-2">달란트가 부족합니다. ({cartTotal - (student?.talent || 0)}개 부족)</p>}
       </div>
 
+      {!shopStatus.isOpen && (
+        <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm p-3 rounded-lg mb-4">
+          지금은 은총쇼핑몰이 닫혀 있어 신청할 수 없습니다.
+          {shopStatus.closedMessage && <span className="block mt-1">{shopStatus.closedMessage}</span>}
+        </div>
+      )}
+
       {error && <div className="bg-red-50 text-red-600 text-sm p-3 rounded-lg mb-4">{error}</div>}
 
-      <button onClick={handleSubmit} disabled={submitting || insufficientTalent} className="w-full py-3 bg-amber-500 hover:bg-amber-600 text-white font-medium rounded-xl transition disabled:opacity-50">
-        {submitting ? '신청 중...' : `${cartTotal}🪙 신청하기`}
+      <button onClick={handleSubmit} disabled={submitting || insufficientTalent || !shopStatus.isOpen} className="w-full py-3 bg-amber-500 hover:bg-amber-600 text-white font-medium rounded-xl transition disabled:opacity-50">
+        {!shopStatus.isOpen ? '쇼핑몰 닫힘' : submitting ? '신청 중...' : `${cartTotal}🪙 신청하기`}
       </button>
     </div>
   );

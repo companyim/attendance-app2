@@ -1,6 +1,64 @@
 import { Request, Response } from 'express';
 import prisma from '../config/database';
 
+// ========== 쇼핑몰 오픈/클로즈 ==========
+
+const SHOP_SETTING_ID = 'default';
+
+async function loadShopSetting() {
+  return prisma.shopSetting.upsert({
+    where: { id: SHOP_SETTING_ID },
+    update: {},
+    create: { id: SHOP_SETTING_ID },
+  });
+}
+
+export async function getShopStatus(req: Request, res: Response) {
+  try {
+    const setting = await loadShopSetting();
+    return res.json({
+      isOpen: setting.isOpen,
+      closedMessage: setting.closedMessage,
+      updatedAt: setting.updatedAt,
+    });
+  } catch (error) {
+    console.error('쇼핑몰 상태 조회 오류:', error);
+    return res.status(500).json({ error: '쇼핑몰 상태 조회 중 오류가 발생했습니다.' });
+  }
+}
+
+export async function updateShopStatus(req: Request, res: Response) {
+  try {
+    const { isOpen, closedMessage } = req.body;
+
+    if (isOpen === undefined && closedMessage === undefined) {
+      return res.status(400).json({ error: '변경할 내용이 없습니다.' });
+    }
+
+    const setting = await prisma.shopSetting.upsert({
+      where: { id: SHOP_SETTING_ID },
+      update: {
+        ...(isOpen !== undefined && { isOpen: Boolean(isOpen) }),
+        ...(closedMessage !== undefined && { closedMessage: closedMessage || null }),
+      },
+      create: {
+        id: SHOP_SETTING_ID,
+        isOpen: isOpen === undefined ? true : Boolean(isOpen),
+        closedMessage: closedMessage || null,
+      },
+    });
+
+    return res.json({
+      isOpen: setting.isOpen,
+      closedMessage: setting.closedMessage,
+      updatedAt: setting.updatedAt,
+    });
+  } catch (error) {
+    console.error('쇼핑몰 상태 변경 오류:', error);
+    return res.status(500).json({ error: '쇼핑몰 상태 변경 중 오류가 발생했습니다.' });
+  }
+}
+
 // ========== 상품 (공개) ==========
 
 export async function getProducts(req: Request, res: Response) {
@@ -123,6 +181,13 @@ export async function createOrder(req: Request, res: Response) {
   try {
     const studentId = req.student!.studentId;
     const { items } = req.body;
+
+    const setting = await loadShopSetting();
+    if (!setting.isOpen) {
+      return res.status(403).json({
+        error: setting.closedMessage || '지금은 은총쇼핑몰이 닫혀 있어 신청할 수 없습니다.',
+      });
+    }
 
     if (!items || items.length === 0) {
       return res.status(400).json({ error: '신청할 상품을 선택해주세요.' });
