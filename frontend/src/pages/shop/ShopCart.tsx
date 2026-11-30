@@ -6,6 +6,7 @@ import shopApi from '../../services/shopApi';
 export default function ShopCart() {
   const { cart, cartTotal, student, shopStatus, updateQuantity, removeFromCart, clearCart, refreshStudent } = useShop();
   const [submitting, setSubmitting] = useState(false);
+  const [studentMemo, setStudentMemo] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const navigate = useNavigate();
@@ -20,8 +21,10 @@ export default function ShopCart() {
     try {
       await shopApi.post('/shop/orders', {
         items: cart.map(item => ({ productId: item.productId, quantity: item.quantity })),
+        studentMemo: studentMemo.trim(),
       });
       clearCart();
+      setStudentMemo('');
       await refreshStudent();
       setSuccess(true);
     } catch (err: any) {
@@ -79,6 +82,22 @@ export default function ShopCart() {
             </div>
           </div>
         ))}
+      </div>
+
+      <div className="bg-white rounded-xl p-4 shadow-sm border mb-4">
+        <label htmlFor="studentMemo" className="block text-sm font-medium text-gray-700 mb-1">
+          요청사항 <span className="text-gray-400 font-normal">(선택)</span>
+        </label>
+        <textarea
+          id="studentMemo"
+          value={studentMemo}
+          onChange={e => setStudentMemo(e.target.value)}
+          rows={2}
+          maxLength={300}
+          placeholder="예: 색깔은 파란색으로 받고 싶어요"
+          className="w-full p-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-amber-400 focus:border-transparent outline-none transition"
+        />
+        <p className="text-xs text-gray-400 text-right mt-1">{studentMemo.length}/300</p>
       </div>
 
       <div className="bg-white rounded-xl p-4 shadow-sm border mb-4">

@@ -12,6 +12,7 @@ interface Order {
   id: string;
   status: string;
   totalTalent: number;
+  studentMemo: string | null;
   adminMemo: string | null;
   createdAt: string;
   items: OrderItem[];
@@ -85,6 +86,7 @@ export default function ShopOrders() {
                 <span className="text-sm text-gray-500">합계</span>
                 <span className="font-bold text-amber-600">{order.totalTalent}🪙</span>
               </div>
+              {order.studentMemo && <p className="mt-2 text-xs text-gray-600 bg-amber-50 p-2 rounded whitespace-pre-wrap">요청사항: {order.studentMemo}</p>}
               {order.adminMemo && <p className="mt-2 text-xs text-gray-500 bg-gray-50 p-2 rounded">관리자 메모: {order.adminMemo}</p>}
             </div>
           );

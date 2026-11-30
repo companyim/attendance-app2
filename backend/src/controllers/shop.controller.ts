@@ -180,7 +180,7 @@ export async function deleteProduct(req: Request, res: Response) {
 export async function createOrder(req: Request, res: Response) {
   try {
     const studentId = req.student!.studentId;
-    const { items } = req.body;
+    const { items, studentMemo } = req.body;
 
     const setting = await loadShopSetting();
     if (!setting.isOpen) {
@@ -233,10 +233,13 @@ export async function createOrder(req: Request, res: Response) {
       });
     }
 
+    const memo = typeof studentMemo === 'string' ? studentMemo.trim().slice(0, 300) : '';
+
     const order = await prisma.order.create({
       data: {
         studentId,
         totalTalent,
+        studentMemo: memo || null,
         items: { create: orderItems },
       },
       include: {

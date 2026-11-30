@@ -13,6 +13,7 @@ interface Order {
   id: string;
   status: string;
   totalTalent: number;
+  studentMemo: string | null;
   adminMemo: string | null;
   createdAt: string;
   student: { name: string; baptismName: string | null; grade: string; talent: number };
@@ -130,7 +131,8 @@ export default function AdminShopOrders() {
           <td>${items}</td>
           <td class="right">${order.totalTalent}</td>
           <td class="center">${STATUS_LABEL[order.status] || order.status}</td>
-          <td>${order.adminMemo ? escapeHtml(order.adminMemo) : ''}</td>
+          <td class="memo">${order.studentMemo ? escapeHtml(order.studentMemo).replace(/\n/g, '<br />') : ''}</td>
+          <td class="memo">${order.adminMemo ? escapeHtml(order.adminMemo) : ''}</td>
           <td class="check"></td>
         </tr>`;
     }).join('');
@@ -151,9 +153,11 @@ export default function AdminShopOrders() {
     th { background: #f1f1f1; text-align: left; }
     .center { text-align: center; }
     .right { text-align: right; }
+    .memo { width: 16%; }
     .check { width: 60px; }
     .empty { text-align: center; padding: 32px; color: #777; }
-    @media print { body { margin: 12mm; } }
+    @page { size: A4 landscape; }
+    @media print { body { margin: 10mm; } }
   </style>
   <script>window.onload = function () { window.print(); };</script>
 </head>
@@ -174,7 +178,8 @@ export default function AdminShopOrders() {
         <th>신청 상품</th>
         <th class="right">달란트</th>
         <th class="center">상태</th>
-        <th>메모</th>
+        <th class="memo">요청사항</th>
+        <th class="memo">관리자 메모</th>
         <th class="center">수령확인</th>
       </tr>
     </thead>
@@ -258,6 +263,11 @@ export default function AdminShopOrders() {
                 )}
               </div>
 
+              {order.studentMemo && (
+                <p className="mt-2 text-xs text-amber-800 bg-amber-50 border border-amber-100 p-2 rounded whitespace-pre-wrap">
+                  요청사항: {order.studentMemo}
+                </p>
+              )}
               {order.adminMemo && <p className="mt-2 text-xs text-gray-500 bg-gray-50 p-2 rounded">메모: {order.adminMemo}</p>}
             </div>
           ))}

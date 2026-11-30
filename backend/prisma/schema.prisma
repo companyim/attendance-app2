@@ -152,6 +152,7 @@ model Order {
   studentId   String   @map("student_id")
   status      String   @default("pending") // 'pending' | 'approved' | 'rejected'
   totalTalent Int      @map("total_talent")
+  studentMemo String?  @map("student_memo")
   adminMemo   String?  @map("admin_memo")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
