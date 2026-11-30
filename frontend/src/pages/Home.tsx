@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import Button from '../components/common/Button';
@@ -17,7 +17,14 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [searchResults, setSearchResults] = useState<Student[]>([]);
+  const [shopStatus, setShopStatus] = useState<{ isOpen: boolean; closedMessage: string | null } | null>(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    api.get('/shop/status')
+      .then((res) => setShopStatus({ isOpen: res.data.isOpen, closedMessage: res.data.closedMessage ?? null }))
+      .catch(() => setShopStatus(null));
+  }, []);
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,6 +88,28 @@ export default function Home() {
             </Button>
           </form>
         </div>
+
+        <button
+          onClick={() => navigate('/shop/login')}
+          className="w-full flex items-center justify-between rounded-lg shadow-md p-6 mb-4 text-left text-white bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 transition-colors"
+        >
+          <div>
+            <div className="font-bold flex items-center gap-2">
+              <span>🪙 은총쇼핑몰</span>
+              {shopStatus && (
+                <span className={`text-xs px-2 py-0.5 rounded-full ${shopStatus.isOpen ? 'bg-white/25' : 'bg-black/25'}`}>
+                  {shopStatus.isOpen ? '오픈' : '닫힘'}
+                </span>
+              )}
+            </div>
+            <div className="text-sm text-amber-50 mt-1">
+              {shopStatus && !shopStatus.isOpen
+                ? shopStatus.closedMessage || '지금은 닫혀 있어요. 다음 오픈 때 만나요.'
+                : '모은 달란트로 상품을 신청해보세요'}
+            </div>
+          </div>
+          <span className="text-xl" aria-hidden="true">→</span>
+        </button>
 
         <a
           href="https://gospel-quiz-two.vercel.app"
