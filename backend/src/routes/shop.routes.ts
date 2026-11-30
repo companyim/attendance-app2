@@ -19,6 +19,7 @@ router.post('/products', requireAdmin, shopController.createProduct);
 router.put('/products/:id', requireAdmin, shopController.updateProduct);
 router.delete('/products/:id', requireAdmin, shopController.deleteProduct);
 router.get('/orders', requireAdmin, shopController.getAllOrders);
+router.get('/orders/export-excel', requireAdmin, shopController.exportOrdersExcel);
 router.put('/orders/:id/approve', requireAdmin, shopController.approveOrder);
 router.put('/orders/:id/reject', requireAdmin, shopController.rejectOrder);
 

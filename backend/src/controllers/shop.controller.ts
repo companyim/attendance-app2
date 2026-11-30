@@ -1,5 +1,20 @@
 import { Request, Response } from 'express';
+import ExcelJS from 'exceljs';
 import prisma from '../config/database';
+
+const ORDER_STATUS_LABEL: Record<string, string> = {
+  pending: '대기중',
+  approved: '승인',
+  rejected: '거절',
+};
+
+// 서버 시간대와 무관하게 한국 시간으로 표기한다
+function formatKst(date: Date, withTime = true) {
+  const kst = new Date(date.getTime() + 9 * 60 * 60 * 1000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const day = `${kst.getUTCFullYear()}-${pad(kst.getUTCMonth() + 1)}-${pad(kst.getUTCDate())}`;
+  return withTime ? `${day} ${pad(kst.getUTCHours())}:${pad(kst.getUTCMinutes())}` : day;
+}
 
 // ========== 쇼핑몰 오픈/클로즈 ==========
 
@@ -295,6 +310,91 @@ export async function getAllOrders(req: Request, res: Response) {
   } catch (error) {
     console.error('주문 목록 조회 오류:', error);
     return res.status(500).json({ error: '신청 목록 조회 중 오류가 발생했습니다.' });
+  }
+}
+
+export async function exportOrdersExcel(req: Request, res: Response) {
+  try {
+    const { status } = req.query;
+    const where: any = {};
+    if (status) where.status = status;
+
+    const orders = await prisma.order.findMany({
+      where,
+      include: {
+        student: true,
+        items: { include: { product: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('상품 신청 현황');
+
+    sheet.columns = [
+      { header: '번호', key: 'no', width: 6 },
+      { header: '신청일시', key: 'createdAt', width: 18 },
+      { header: '학년', key: 'grade', width: 10 },
+      { header: '이름', key: 'name', width: 12 },
+      { header: '세례명', key: 'baptismName', width: 12 },
+      { header: '신청 상품', key: 'items', width: 40 },
+      { header: '달란트', key: 'totalTalent', width: 10 },
+      { header: '상태', key: 'status', width: 10 },
+      { header: '요청사항', key: 'studentMemo', width: 32 },
+      { header: '관리자 메모', key: 'adminMemo', width: 24 },
+    ];
+
+    orders.forEach((order, index) => {
+      sheet.addRow({
+        no: index + 1,
+        createdAt: formatKst(order.createdAt),
+        grade: order.student.grade,
+        name: order.student.name,
+        baptismName: order.student.baptismName || '',
+        items: order.items.map(i => `${i.product.name} x${i.quantity}`).join(', '),
+        totalTalent: order.totalTalent,
+        status: ORDER_STATUS_LABEL[order.status] || order.status,
+        studentMemo: order.studentMemo || '',
+        adminMemo: order.adminMemo || '',
+      });
+    });
+
+    sheet.getRow(1).font = { bold: true };
+    sheet.getRow(1).fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FFFDE8C0' },
+    };
+
+    sheet.getColumn('items').alignment = { wrapText: true, vertical: 'top' };
+    sheet.getColumn('studentMemo').alignment = { wrapText: true, vertical: 'top' };
+    sheet.getColumn('adminMemo').alignment = { wrapText: true, vertical: 'top' };
+
+    const totalTalent = orders.reduce((sum, o) => sum + o.totalTalent, 0);
+    const countBy = (value: string) => orders.filter(o => o.status === value).length;
+
+    sheet.addRow({});
+    sheet.addRow({
+      no: '합계',
+      createdAt: `총 ${orders.length}건`,
+      grade: `대기중 ${countBy('pending')}`,
+      name: `승인 ${countBy('approved')}`,
+      baptismName: `거절 ${countBy('rejected')}`,
+      totalTalent,
+    }).font = { bold: true };
+
+    const buffer = await workbook.xlsx.writeBuffer();
+
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename=shop_orders_${formatKst(new Date(), false)}.xlsx`
+    );
+
+    return res.send(buffer);
+  } catch (error) {
+    console.error('신청 현황 엑셀 내보내기 오류:', error);
+    return res.status(500).json({ error: '엑셀 내보내기 중 오류가 발생했습니다.' });
   }
 }
 

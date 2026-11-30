@@ -57,7 +57,7 @@ app.get('/', (req, res) => {
 });
 
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', version: 'shop-2026-11-30-student-memo', timestamp: new Date().toISOString() });
+  res.json({ status: 'ok', version: 'shop-2026-11-30-orders-excel', timestamp: new Date().toISOString() });
 });
 
 // API 라우트
