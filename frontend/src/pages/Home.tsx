@@ -61,6 +61,8 @@ export default function Home() {
     navigate(`/student/${student.id}`);
   };
 
+  const shopClosed = shopStatus !== null && !shopStatus.isOpen;
+
   return (
     <div className="min-h-screen bg-gray-50 py-8 px-4">
       <div className="max-w-2xl mx-auto">
@@ -91,7 +93,12 @@ export default function Home() {
 
         <button
           onClick={() => navigate('/shop/login')}
-          className="w-full flex items-center justify-between rounded-lg shadow-md p-6 mb-4 text-left text-white bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 transition-colors"
+          disabled={shopClosed}
+          className={`w-full flex items-center justify-between rounded-lg shadow-md p-6 mb-4 text-left text-white transition-colors ${
+            shopClosed
+              ? 'bg-gray-400 cursor-not-allowed'
+              : 'bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600'
+          }`}
         >
           <div>
             <div className="font-bold flex items-center gap-2">
@@ -102,13 +109,13 @@ export default function Home() {
                 </span>
               )}
             </div>
-            <div className="text-sm text-amber-50 mt-1">
-              {shopStatus && !shopStatus.isOpen
-                ? shopStatus.closedMessage || '지금은 닫혀 있어요. 다음 오픈 때 만나요.'
+            <div className={`text-sm mt-1 ${shopClosed ? 'text-gray-100' : 'text-amber-50'}`}>
+              {shopClosed
+                ? shopStatus?.closedMessage || '지금은 닫혀 있어요. 다음 오픈 때 만나요.'
                 : '모은 달란트로 상품을 신청해보세요'}
             </div>
           </div>
-          <span className="text-xl" aria-hidden="true">→</span>
+          <span className="text-xl" aria-hidden="true">{shopClosed ? '🔒' : '→'}</span>
         </button>
 
         <a
