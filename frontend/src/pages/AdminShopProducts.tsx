@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import api from '../services/api';
 import Modal from '../components/common/Modal';
 import Button from '../components/common/Button';
+import ZoomableImage from '../components/shop/ZoomableImage';
 
 interface Product {
   id: string;
@@ -218,7 +219,12 @@ export default function AdminShopProducts() {
               <div className="flex items-center gap-4">
                 <div className="w-14 h-14 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden">
                   {product.imageUrl ? (
-                    <img src={product.imageUrl} alt="" className="w-full h-full object-cover rounded-lg" />
+                    <ZoomableImage
+                      src={product.imageUrl}
+                      alt={product.name}
+                      wrapperClassName="w-full h-full"
+                      imgClassName="w-full h-full object-cover rounded-lg"
+                    />
                   ) : (
                     <span className="text-2xl">🎁</span>
                   )}
@@ -262,11 +268,16 @@ export default function AdminShopProducts() {
             <div className="space-y-2">
               {form.imageUrl && (
                 <div className="relative w-32 h-32 rounded-lg overflow-hidden border">
-                  <img src={form.imageUrl} alt="미리보기" className="w-full h-full object-cover" />
+                  <ZoomableImage
+                    src={form.imageUrl}
+                    alt="미리보기"
+                    wrapperClassName="w-full h-full"
+                    imgClassName="w-full h-full object-cover"
+                  />
                   <button
                     type="button"
                     onClick={() => setForm({ ...form, imageUrl: '' })}
-                    className="absolute top-1 right-1 w-6 h-6 bg-red-500 text-white rounded-full text-xs flex items-center justify-center hover:bg-red-600"
+                    className="absolute top-1 right-1 z-10 w-6 h-6 bg-red-500 text-white rounded-full text-xs flex items-center justify-center hover:bg-red-600"
                   >
                     X
                   </button>

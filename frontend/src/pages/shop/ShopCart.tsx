@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useShop } from '../../contexts/ShopContext';
 import shopApi from '../../services/shopApi';
+import ZoomableImage from '../../components/shop/ZoomableImage';
 
 export default function ShopCart() {
   const { cart, cartTotal, student, shopStatus, updateQuantity, removeFromCart, clearCart, refreshStudent } = useShop();
@@ -64,8 +65,17 @@ export default function ShopCart() {
       <div className="space-y-3 mb-6">
         {cart.map(item => (
           <div key={item.productId} className="bg-white rounded-xl p-4 shadow-sm border flex items-center gap-4">
-            <div className="w-14 h-14 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
-              {item.imageUrl ? <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover rounded-lg" /> : <span className="text-2xl">🎁</span>}
+            <div className="w-14 h-14 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden">
+              {item.imageUrl ? (
+                <ZoomableImage
+                  src={item.imageUrl}
+                  alt={item.name}
+                  wrapperClassName="w-full h-full"
+                  imgClassName="w-full h-full object-cover rounded-lg"
+                />
+              ) : (
+                <span className="text-2xl">🎁</span>
+              )}
             </div>
             <div className="flex-1 min-w-0">
               <h3 className="font-medium text-sm truncate">{item.name}</h3>

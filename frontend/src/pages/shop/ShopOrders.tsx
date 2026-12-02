@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import shopApi from '../../services/shopApi';
+import ZoomableImage from '../../components/shop/ZoomableImage';
 
 interface OrderItem {
   id: string;
@@ -73,8 +74,17 @@ export default function ShopOrders() {
               <div className="space-y-2">
                 {order.items.map(item => (
                   <div key={item.id} className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                      {item.product.imageUrl ? <img src={item.product.imageUrl} alt="" className="w-full h-full object-cover rounded-lg" /> : <span className="text-lg">🎁</span>}
+                    <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden">
+                      {item.product.imageUrl ? (
+                        <ZoomableImage
+                          src={item.product.imageUrl}
+                          alt={item.product.name}
+                          wrapperClassName="w-full h-full"
+                          imgClassName="w-full h-full object-cover rounded-lg"
+                        />
+                      ) : (
+                        <span className="text-lg">🎁</span>
+                      )}
                     </div>
                     <span className="text-sm flex-1">{item.product.name}</span>
                     <span className="text-xs text-gray-500">x{item.quantity}</span>

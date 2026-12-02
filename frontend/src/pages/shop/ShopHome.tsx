@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import shopApi from '../../services/shopApi';
 import { useShop } from '../../contexts/ShopContext';
+import ZoomableImage from '../../components/shop/ZoomableImage';
 
 interface Product {
   id: string;
@@ -100,7 +101,12 @@ export default function ShopHome() {
       <div key={product.id} className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition">
         <div className="aspect-square bg-gray-100 flex items-center justify-center">
           {product.imageUrl ? (
-            <img src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" />
+            <ZoomableImage
+              src={product.imageUrl}
+              alt={product.name}
+              wrapperClassName="w-full h-full"
+              imgClassName="w-full h-full object-cover"
+            />
           ) : (
             <span className="text-4xl text-gray-300">🎁</span>
           )}
