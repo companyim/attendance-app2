@@ -13,7 +13,7 @@ export async function uploadImage(req: Request, res: Response) {
     const result = await cloudinary.uploader.upload(dataURI, {
       folder: 'dalant-shop',
       transformation: [
-        { width: 600, height: 600, crop: 'limit', quality: 'auto' },
+        { width: 1200, height: 12000, crop: 'limit', quality: 'auto' },
       ],
     });
 

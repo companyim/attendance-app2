@@ -46,7 +46,7 @@ export default function ZoomableImage({
       {open &&
         createPortal(
           <div
-            className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-4"
+            className="fixed inset-0 z-[100] bg-black/80"
             onClick={() => setOpen(false)}
             role="dialog"
             aria-modal="true"
@@ -55,17 +55,19 @@ export default function ZoomableImage({
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="absolute top-4 right-4 w-10 h-10 rounded-full bg-black/50 text-white text-2xl leading-none hover:bg-black/70"
+              className="fixed top-4 right-4 z-[101] w-10 h-10 rounded-full bg-black/50 text-white text-2xl leading-none hover:bg-black/70"
               aria-label="닫기"
             >
               ×
             </button>
-            <img
-              src={src}
-              alt={alt}
-              className="max-w-full max-h-full object-contain rounded-lg shadow-lg"
-              onClick={(e) => e.stopPropagation()}
-            />
+            <div className="h-full overflow-y-auto overscroll-contain py-16 px-4">
+              <img
+                src={src}
+                alt={alt}
+                className="block w-full max-w-3xl mx-auto h-auto object-contain rounded-lg shadow-lg"
+                onClick={(e) => e.stopPropagation()}
+              />
+            </div>
           </div>,
           document.body
         )}
