@@ -1,6 +1,13 @@
 import { Request, Response } from 'express';
 import prisma from '../config/database';
 import * as ExcelJS from 'exceljs';
+import {
+  typeAttendanceSummary,
+  buildTalentWorkbook,
+  formatKst,
+  TalentStudentInput,
+  TalentTransactionInput,
+} from '../utils/statisticsHelpers';
 
 /**
  * 전체 통계 개요
@@ -37,12 +44,52 @@ export async function getOverview(req: Request, res: Response) {
 
     const attendanceRate = attendanceCount > 0 ? (presentCount / attendanceCount) * 100 : 0;
 
+    let doctrineTotal = 0;
+    let doctrinePresent = 0;
+    let massTotal = 0;
+    let massPresent = 0;
+
+    if (grade || departmentId) {
+      const filteredStudents = await prisma.student.findMany({
+        where,
+        select: { id: true },
+      });
+      const studentIds = filteredStudents.map((s) => s.id);
+      if (studentIds.length > 0) {
+        const studentFilter = { studentId: { in: studentIds } };
+        [doctrineTotal, doctrinePresent, massTotal, massPresent] = await Promise.all([
+          prisma.attendance.count({ where: { type: 'doctrine', ...studentFilter } }),
+          prisma.attendance.count({ where: { type: 'doctrine', status: 'present', ...studentFilter } }),
+          prisma.attendance.count({ where: { type: 'mass', ...studentFilter } }),
+          prisma.attendance.count({ where: { type: 'mass', status: 'present', ...studentFilter } }),
+        ]);
+      }
+    } else {
+      [doctrineTotal, doctrinePresent, massTotal, massPresent] = await Promise.all([
+        prisma.attendance.count({ where: { type: 'doctrine' } }),
+        prisma.attendance.count({ where: { type: 'doctrine', status: 'present' } }),
+        prisma.attendance.count({ where: { type: 'mass' } }),
+        prisma.attendance.count({ where: { type: 'mass', status: 'present' } }),
+      ]);
+    }
+
+    const doctrine = typeAttendanceSummary(doctrineTotal, doctrinePresent);
+    const mass = typeAttendanceSummary(massTotal, massPresent);
+
     return res.json({
       studentCount,
       attendanceCount,
       presentCount,
       absentCount: attendanceCount - presentCount,
       attendanceRate: Math.round(attendanceRate * 100) / 100,
+      doctrineAttendanceCount: doctrine.attendanceCount,
+      doctrinePresentCount: doctrine.presentCount,
+      doctrineAbsentCount: doctrine.absentCount,
+      doctrineAttendanceRate: doctrine.attendanceRate,
+      massAttendanceCount: mass.attendanceCount,
+      massPresentCount: mass.presentCount,
+      massAbsentCount: mass.absentCount,
+      massAttendanceRate: mass.attendanceRate,
       totalTalent: totalTalent._sum.talent || 0,
       averageTalent: studentCount > 0 ? (totalTalent._sum.talent || 0) / studentCount : 0,
     });
@@ -355,16 +402,48 @@ export async function getTalentStatistics(req: Request, res: Response) {
     const totalTalent = students.reduce((sum, student) => sum + student.talent, 0);
     const averageTalent = students.length > 0 ? totalTalent / students.length : 0;
 
+    const studentIds = students.map((s) => s.id);
+    const transactions = studentIds.length
+      ? await prisma.talentTransaction.findMany({
+          where: { studentId: { in: studentIds } },
+          select: { studentId: true, type: true, amount: true },
+        })
+      : [];
+
+    const usedByStudent = new Map<string, number>();
+    let totalUsedTalent = 0;
+    for (const tx of transactions) {
+      if (tx.type === 'spend' || tx.amount < 0) {
+        const used = Math.abs(tx.amount);
+        usedByStudent.set(tx.studentId, (usedByStudent.get(tx.studentId) || 0) + used);
+        totalUsedTalent += used;
+      }
+    }
+
+    const studentRows = students.map((student) => ({
+      id: student.id,
+      name: student.name,
+      baptismName: student.baptismName,
+      grade: student.grade,
+      departments: (student as any).studentDepartments?.map((sd: any) => sd.department?.name).filter(Boolean) || [],
+      currentTalent: student.talent,
+      usedTalent: usedByStudent.get(student.id) || 0,
+      remainingTalent: student.talent,
+    }));
+
     // 상위 10명
-    const topStudents = students
+    const topStudents = [...students]
       .sort((a, b) => b.talent - a.talent)
       .slice(0, 10);
 
     return res.json({
       totalTalent,
+      totalUsedTalent,
+      totalRemainingTalent: totalTalent,
       averageTalent: Math.round(averageTalent * 100) / 100,
       studentCount: students.length,
       topStudents,
+      students: studentRows.sort((a, b) => b.currentTalent - a.currentTalent),
     });
   } catch (error: any) {
     console.error('달란트 통계 조회 오류:', error);
@@ -988,6 +1067,66 @@ export async function exportAllDataExcel(req: Request, res: Response) {
   } catch (error: any) {
     console.error('엑셀 내보내기 오류:', error);
     return res.status(500).json({ error: '엑셀 내보내기 중 오류가 발생했습니다.' });
+  }
+}
+
+/**
+ * 달란트 상점 통계 엑셀 (학생별 현재/사용/남은 달란트)
+ * 출석부 전체 엑셀(/export-excel)과 별도 엔드포인트
+ */
+export async function exportTalentExcel(req: Request, res: Response) {
+  try {
+    const { grade, departmentId } = req.query;
+    const where: any = {};
+    if (grade) where.grade = grade;
+    if (departmentId) where.studentDepartments = { some: { departmentId: departmentId as string } };
+
+    const students = await prisma.student.findMany({
+      where,
+      include: { studentDepartments: { include: { department: true } } },
+      orderBy: [{ grade: 'asc' }, { name: 'asc' }],
+    });
+
+    const studentIds = students.map((s) => s.id);
+    const transactions = studentIds.length
+      ? await prisma.talentTransaction.findMany({
+          where: { studentId: { in: studentIds } },
+          orderBy: { createdAt: 'asc' },
+        })
+      : [];
+
+    const studentInputs: TalentStudentInput[] = students.map((student) => ({
+      id: student.id,
+      name: student.name,
+      baptismName: student.baptismName,
+      grade: student.grade,
+      talent: student.talent,
+      departmentNames:
+        (student as any).studentDepartments?.map((sd: any) => sd.department?.name).filter(Boolean).join(', ') || '',
+    }));
+
+    const transactionInputs: TalentTransactionInput[] = transactions.map((tx) => ({
+      studentId: tx.studentId,
+      type: tx.type,
+      amount: tx.amount,
+      reason: tx.reason,
+      createdAt: tx.createdAt,
+    }));
+
+    const workbook = await buildTalentWorkbook(studentInputs, transactionInputs);
+    const buffer = await workbook.xlsx.writeBuffer();
+    const day = formatKst(new Date(), false);
+
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename=talent_shop_stats_${day}.xlsx`
+    );
+
+    return res.send(buffer);
+  } catch (error: any) {
+    console.error('달란트 엑셀 내보내기 오류:', error);
+    return res.status(500).json({ error: '달란트 엑셀 내보내기 중 오류가 발생했습니다.' });
   }
 }
 
