@@ -149,6 +149,7 @@ export default function DepartmentAttendanceCheck() {
             studentId: student.id,
             date: selectedDate,
             type: 'department',
+            departmentId: selectedDepartment,
           });
           deletedCount++;
         }

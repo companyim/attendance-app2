@@ -83,6 +83,9 @@ model Attendance {
   type         String   @default("doctrine") // 'doctrine' | 'mass' | 'department'
   talentGiven  Int      @default(0) @map("talent_given")
   memo         String?
+  // 교리/미사: studentId|date|type, 부서: studentId|date|department|departmentId
+  // 복음퀴즈부와 다른 부서 출석이 같은 날 공존하려면 student+date+type 유일 제약 대신 이 키를 쓴다.
+  scopeKey     String?  @unique @map("scope_key")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
@@ -90,7 +93,6 @@ model Attendance {
   department         Department?         @relation(fields: [departmentId], references: [id], onDelete: Cascade)
   talentTransactions TalentTransaction[]
 
-  @@unique([studentId, date, type], name: "studentId_date_type")
   @@index([date], name: "attendance_date_idx")
   @@index([studentId, date], name: "attendance_student_id_date_idx")
   @@index([departmentId, date], name: "attendance_department_id_date_idx")

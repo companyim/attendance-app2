@@ -1,6 +1,33 @@
 import { Request, Response } from 'express';
+import { Prisma } from '@prisma/client';
 import prisma from '../config/database';
 import { isAttendanceSunday, getSundaysInYear } from '../utils/dateUtils';
+import { buildAttendanceScopeKey } from '../utils/attendanceScope';
+
+type DbClient = Prisma.TransactionClient | typeof prisma;
+
+async function findAttendanceByScope(
+  db: DbClient,
+  studentId: string,
+  date: string,
+  type: string,
+  departmentId?: string | null,
+) {
+  const scopeKey = buildAttendanceScopeKey(studentId, date, type, departmentId);
+  const byKey = await db.attendance.findUnique({ where: { scopeKey } });
+  if (byKey) return byKey;
+
+  const dateValue = new Date(date);
+  if (type === 'department' && departmentId) {
+    return db.attendance.findFirst({
+      where: { studentId, date: dateValue, type: 'department', departmentId },
+    });
+  }
+
+  return db.attendance.findFirst({
+    where: { studentId, date: dateValue, type, departmentId: null },
+  });
+}
 
 /**
  * 출석 기록 조회 (인증 불필요, 공개 API)
@@ -174,16 +201,10 @@ export async function upsertAttendance(req: Request, res: Response) {
       }
     }
 
-    // 기존 기록 확인 (같은 학생, 같은 날짜, 같은 타입)
-    const existing = await prisma.attendance.findUnique({
-      where: {
-        studentId_date_type: {
-          studentId,
-          date: new Date(date),
-          type,
-        },
-      },
-    });
+    // 기존 기록 확인 (부서는 같은 날에도 부서별로 별도 기록)
+    const resolvedDepartmentId = type === 'department' ? departmentId : null;
+    const scopeKey = buildAttendanceScopeKey(studentId, date, type, resolvedDepartmentId);
+    const existing = await findAttendanceByScope(prisma, studentId, date, type, resolvedDepartmentId);
 
     const oldStatus = existing?.status;
     const oldTalentGiven = existing?.talentGiven || 0;
@@ -194,33 +215,32 @@ export async function upsertAttendance(req: Request, res: Response) {
 
     // 트랜잭션으로 출석 기록 저장/수정 및 달란트 처리
     const result = await prisma.$transaction(async (tx) => {
-      // 출석 기록 저장/수정
-      const attendance = await tx.attendance.upsert({
-        where: {
-          studentId_date_type: {
-            studentId,
-            date: new Date(date),
-            type,
-          },
-        },
-        update: {
-          status,
-          talentGiven,
-          departmentId: type === 'department' ? departmentId : null,
-        },
-        create: {
-          studentId,
-          departmentId: type === 'department' ? departmentId : null,
-          date: new Date(date),
-          status,
-          type,
-          talentGiven,
-        },
-        include: {
-          student: true,
-          department: true,
-        },
-      });
+      const attendanceData = {
+        status,
+        talentGiven,
+        departmentId: resolvedDepartmentId,
+        scopeKey,
+      };
+      const attendanceInclude = {
+        student: true,
+        department: true,
+      };
+
+      const attendance = existing
+        ? await tx.attendance.update({
+            where: { id: existing.id },
+            data: attendanceData,
+            include: attendanceInclude,
+          })
+        : await tx.attendance.create({
+            data: {
+              studentId,
+              date: new Date(date),
+              type,
+              ...attendanceData,
+            },
+            include: attendanceInclude,
+          });
 
       // 달란트 조정
       let talentDelta = 0;
@@ -271,45 +291,33 @@ export async function upsertAttendance(req: Request, res: Response) {
 
       // 교리출석 저장 시 미사출석도 동일하게 자동 저장
       if (type === 'doctrine') {
-        const existingMass = await tx.attendance.findUnique({
-          where: {
-            studentId_date_type: {
-              studentId,
-              date: new Date(date),
-              type: 'mass',
-            },
-          },
-        });
+        const massScopeKey = buildAttendanceScopeKey(studentId, date, 'mass');
+        const existingMass = await findAttendanceByScope(tx, studentId, date, 'mass');
         const oldMassStatus = existingMass?.status;
         const oldMassTalentGiven = existingMass?.talentGiven || 0;
         const massTalentGiven = status === 'present' ? 1 : 0;
+        const massAttendanceData = {
+          status,
+          talentGiven: massTalentGiven,
+          departmentId: null,
+          scopeKey: massScopeKey,
+        };
 
-        const massAttendance = await tx.attendance.upsert({
-          where: {
-            studentId_date_type: {
-              studentId,
-              date: new Date(date),
-              type: 'mass',
-            },
-          },
-          update: {
-            status,
-            talentGiven: massTalentGiven,
-            departmentId: null,
-          },
-          create: {
-            studentId,
-            departmentId: null,
-            date: new Date(date),
-            status,
-            type: 'mass',
-            talentGiven: massTalentGiven,
-          },
-          include: {
-            student: true,
-            department: true,
-          },
-        });
+        const massAttendance = existingMass
+          ? await tx.attendance.update({
+              where: { id: existingMass.id },
+              data: massAttendanceData,
+              include: attendanceInclude,
+            })
+          : await tx.attendance.create({
+              data: {
+                studentId,
+                date: new Date(date),
+                type: 'mass',
+                ...massAttendanceData,
+              },
+              include: attendanceInclude,
+            });
 
         let massTalentDelta = 0;
         if (oldMassStatus === 'present' && oldMassStatus !== status) {
@@ -521,21 +529,23 @@ export async function deleteAttendance(req: Request, res: Response) {
  */
 export async function deleteAttendanceByKey(req: Request, res: Response) {
   try {
-    const { studentId, date, type } = req.body;
+    const { studentId, date, type, departmentId } = req.body;
 
     if (!studentId || !date || !type) {
       return res.status(400).json({ error: 'studentId, date, type은 필수입니다.' });
     }
 
-    const existing = await prisma.attendance.findUnique({
-      where: {
-        studentId_date_type: {
-          studentId,
-          date: new Date(date),
-          type,
-        },
-      },
-    });
+    if (type === 'department' && !departmentId) {
+      return res.status(400).json({ error: '부서 출석 취소는 부서를 지정해야 합니다.' });
+    }
+
+    const existing = await findAttendanceByScope(
+      prisma,
+      studentId,
+      date,
+      type,
+      type === 'department' ? departmentId : null,
+    );
 
     if (!existing) {
       return res.json({ success: true, message: '삭제할 기록이 없습니다.' });
