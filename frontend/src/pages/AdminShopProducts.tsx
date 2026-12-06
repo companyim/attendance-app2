@@ -3,12 +3,14 @@ import api from '../services/api';
 import Modal from '../components/common/Modal';
 import Button from '../components/common/Button';
 import ZoomableImage from '../components/shop/ZoomableImage';
+import { gallerySrcs } from '../utils/productImages';
 
 interface Product {
   id: string;
   name: string;
   description: string | null;
   imageUrl: string | null;
+  imageUrls?: string[];
   talentPrice: number;
   category: string;
   stock: number;
@@ -62,6 +64,7 @@ export default function AdminShopProducts() {
     name: '',
     description: '',
     imageUrl: '',
+    imageUrls: [] as string[],
     talentPrice: '',
     category: '기타',
     stock: '',
@@ -69,7 +72,9 @@ export default function AdminShopProducts() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [uploadingExtra, setUploadingExtra] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const extraFileInputRef = useRef<HTMLInputElement>(null);
 
   const fetchProducts = async () => {
     try {
@@ -91,13 +96,14 @@ export default function AdminShopProducts() {
         name: product.name,
         description: product.description || '',
         imageUrl: product.imageUrl || '',
+        imageUrls: Array.isArray(product.imageUrls) ? product.imageUrls : [],
         talentPrice: String(product.talentPrice),
         category: product.category,
         stock: String(product.stock),
       });
     } else {
       setEditing(null);
-      setForm({ name: '', description: '', imageUrl: '', talentPrice: '', category: '기타', stock: '' });
+      setForm({ name: '', description: '', imageUrl: '', imageUrls: [], talentPrice: '', category: '기타', stock: '' });
     }
     setError('');
     setIsModalOpen(true);
@@ -125,6 +131,46 @@ export default function AdminShopProducts() {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
+  };
+
+  const uploadImageFile = async (file: File): Promise<string> => {
+    const formData = new FormData();
+    formData.append('image', file);
+    const res = await api.post('/upload/image', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data.url as string;
+  };
+
+  const handleExtraImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    setUploadingExtra(true);
+    setError('');
+
+    try {
+      const urls: string[] = [];
+      for (const file of files) {
+        urls.push(await uploadImageFile(file));
+      }
+      setForm(prev => ({
+        ...prev,
+        imageUrls: [...prev.imageUrls, ...urls].filter((url, i, arr) => arr.indexOf(url) === i),
+      }));
+    } catch (err: any) {
+      setError(err.response?.data?.error || '추가 이미지 업로드에 실패했습니다.');
+    } finally {
+      setUploadingExtra(false);
+      if (extraFileInputRef.current) extraFileInputRef.current.value = '';
+    }
+  };
+
+  const removeExtraImage = (index: number) => {
+    setForm(prev => ({
+      ...prev,
+      imageUrls: prev.imageUrls.filter((_, i) => i !== index),
+    }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -221,6 +267,7 @@ export default function AdminShopProducts() {
                   {product.imageUrl ? (
                     <ZoomableImage
                       src={product.imageUrl}
+                      srcs={gallerySrcs(product)}
                       alt={product.name}
                       wrapperClassName="w-full h-full"
                       imgClassName="w-full h-full object-cover rounded-lg"
@@ -270,6 +317,7 @@ export default function AdminShopProducts() {
                 <div className="relative w-32 h-32 rounded-lg overflow-hidden border">
                   <ZoomableImage
                     src={form.imageUrl}
+                    srcs={gallerySrcs({ imageUrl: form.imageUrl, imageUrls: form.imageUrls })}
                     alt="미리보기"
                     wrapperClassName="w-full h-full"
                     imgClassName="w-full h-full object-cover"
@@ -308,6 +356,42 @@ export default function AdminShopProducts() {
                 className="hidden"
               />
             </div>
+          </div>
+          <div>
+            <label className="block mb-1 font-medium">추가 사진</label>
+            <p className="text-xs text-gray-400 mb-2">클릭 확대 시 대표 사진 아래에 이어서 보입니다.</p>
+            {form.imageUrls.length > 0 && (
+              <div className="flex flex-wrap gap-2 mb-2">
+                {form.imageUrls.map((url, index) => (
+                  <div key={`${url}-${index}`} className="relative w-20 h-20 rounded-lg overflow-hidden border">
+                    <img src={url} alt={`추가 ${index + 1}`} className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => removeExtraImage(index)}
+                      className="absolute top-1 right-1 z-10 w-5 h-5 bg-red-500 text-white rounded-full text-[10px] flex items-center justify-center hover:bg-red-600"
+                    >
+                      X
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => extraFileInputRef.current?.click()}
+              disabled={uploadingExtra}
+              className="px-4 py-2 bg-blue-50 text-blue-600 rounded-lg text-sm hover:bg-blue-100 transition disabled:opacity-50"
+            >
+              {uploadingExtra ? '업로드 중...' : '추가 사진 선택'}
+            </button>
+            <input
+              ref={extraFileInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={handleExtraImageUpload}
+              className="hidden"
+            />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>

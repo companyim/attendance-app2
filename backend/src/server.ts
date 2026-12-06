@@ -6,6 +6,7 @@ import { connectDatabase, disconnectDatabase } from './config/database';
 import { migrateDepartmentRelation } from './scripts/migrateDepartments';
 import { migrateAttendanceScope } from './scripts/migrateAttendanceScope';
 import { restoreDepartmentOverlap, OverlapRestoreSummary } from './scripts/restoreDepartmentOverlap';
+import { ensureMagicCollectionGallery } from './scripts/ensureMagicGallery';
 import { errorHandler } from './middleware/error.middleware';
 import authRoutes from './routes/auth.routes';
 import departmentRoutes from './routes/departments.routes';
@@ -121,6 +122,8 @@ async function startServer() {
   } catch (error: any) {
     console.error('[OverlapRestore] 시작 시 복구 실패:', error.message);
   }
+
+  await ensureMagicCollectionGallery();
 
   // 0.0.0.0으로 바인딩하여 모든 네트워크 인터페이스에서 접근 가능하게 함
   app.listen(PORT, '0.0.0.0', () => {
