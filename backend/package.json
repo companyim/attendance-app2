@@ -5,9 +5,9 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "node prebuild-migrate.js && npx prisma db push --accept-data-loss && npx prisma generate && tsc",
+    "build": "node prebuild-migrate.js && npx prisma db push && npx prisma generate && tsc",
     "start": "node dist/server.js",
-    "postinstall": "npx prisma generate",
+    "postinstall": "npx prisma generate && node prebuild-migrate.js",
     "seed:departments": "tsx src/scripts/seedDepartments.ts",
     "test:attendance-scope": "tsx src/utils/attendanceScope.test.ts",
     "test:overlap-restore": "tsx src/utils/overlapRestore.test.ts"
