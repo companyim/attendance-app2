@@ -43,6 +43,10 @@ async function migrateDepartmentJoin(client) {
   console.log('[PreBuild] Migration complete - safe to drop department_id');
 }
 
+/**
+ * prisma db push 가 scope_key unique 를 data-loss 로 막지 않도록,
+ * 기존 출석 행에 키를 채우고 인덱스를 먼저 만든다. 출석 행은 삭제하지 않는다.
+ */
 async function migrateAttendanceScope(client) {
   const { rows } = await client.query(`
     SELECT table_name FROM information_schema.tables
@@ -55,17 +59,62 @@ async function migrateAttendanceScope(client) {
 
   await client.query(`ALTER TABLE "attendance" ADD COLUMN IF NOT EXISTS "scope_key" TEXT`);
 
-  await client.query(`
+  await client.query(`ALTER TABLE "attendance" DROP CONSTRAINT IF EXISTS "attendance_scope_key_key"`);
+  await client.query(`DROP INDEX IF EXISTS "attendance_scope_key_key"`);
+
+  const filled = await client.query(`
     UPDATE "attendance"
     SET "scope_key" = CASE
       WHEN "type" = 'department' AND "department_id" IS NOT NULL
         THEN "student_id" || '|' || to_char("date", 'YYYY-MM-DD') || '|department|' || "department_id"
-      ELSE "student_id" || '|' || to_char("date", 'YYYY-MM-DD') || '|' || "type"
+      ELSE "student_id" || '|' || to_char("date", 'YYYY-MM-DD') || '|' || COALESCE("type", 'doctrine')
     END
-    WHERE "scope_key" IS NULL
+    WHERE "scope_key" IS NULL OR "scope_key" = ''
   `);
+  console.log(`[PreBuild] filled scope_key on ${filled.rowCount} attendance rows`);
+
+  const dup = await client.query(`
+    SELECT "scope_key", count(*)::int AS n
+    FROM "attendance"
+    WHERE "scope_key" IS NOT NULL
+    GROUP BY "scope_key"
+    HAVING count(*) > 1
+  `);
+  console.log(`[PreBuild] scope_key duplicate groups: ${dup.rows.length}`);
+
+  if (dup.rows.length > 0) {
+    const disambiguated = await client.query(`
+      WITH ranked AS (
+        SELECT id, scope_key,
+          ROW_NUMBER() OVER (
+            PARTITION BY scope_key
+            ORDER BY CASE WHEN status = 'present' THEN 0 ELSE 1 END,
+                     talent_given DESC,
+                     created_at ASC,
+                     id ASC
+          ) AS rn
+        FROM attendance
+        WHERE scope_key IS NOT NULL
+      )
+      UPDATE attendance a
+      SET scope_key = a.scope_key || '|' || a.id
+      FROM ranked r
+      WHERE a.id = r.id AND r.rn > 1
+    `);
+    console.log(`[PreBuild] disambiguated ${disambiguated.rowCount} duplicate scope_key rows (attendance kept)`);
+  }
+
+  const leftovers = await client.query(`
+    UPDATE "attendance"
+    SET "scope_key" = 'legacy|' || "id"
+    WHERE "scope_key" IS NULL OR "scope_key" = ''
+  `);
+  if (leftovers.rowCount > 0) {
+    console.log(`[PreBuild] filled ${leftovers.rowCount} leftover empty scope_key rows with legacy|id`);
+  }
 
   await client.query(`CREATE UNIQUE INDEX IF NOT EXISTS "attendance_scope_key_key" ON "attendance"("scope_key")`);
+
   await client.query(`ALTER TABLE "attendance" DROP CONSTRAINT IF EXISTS "studentId_date_type"`);
   await client.query(`DROP INDEX IF EXISTS "studentId_date_type"`);
   await client.query(`DROP INDEX IF EXISTS "attendance_studentId_date_type_key"`);
@@ -89,6 +138,8 @@ async function migrate() {
     await migrateAttendanceScope(client);
   } catch (err) {
     console.error('[PreBuild] Migration error:', err.message);
+    process.exitCode = 1;
+    throw err;
   } finally {
     await client.end();
   }
