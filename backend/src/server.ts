@@ -4,6 +4,7 @@ import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
 import { connectDatabase, disconnectDatabase } from './config/database';
 import { migrateDepartmentRelation } from './scripts/migrateDepartments';
+import { migrateAttendanceScope } from './scripts/migrateAttendanceScope';
 import { errorHandler } from './middleware/error.middleware';
 import authRoutes from './routes/auth.routes';
 import departmentRoutes from './routes/departments.routes';
@@ -57,7 +58,7 @@ app.get('/', (req, res) => {
 });
 
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', version: 'shop-2026-12-02-tall-images', timestamp: new Date().toISOString() });
+  res.json({ status: 'ok', version: 'gospel-quiz-talent-2026-12-06', timestamp: new Date().toISOString() });
 });
 
 // API 라우트
@@ -88,6 +89,7 @@ async function startServer() {
   }
 
   await migrateDepartmentRelation();
+  await migrateAttendanceScope();
 
   // 0.0.0.0으로 바인딩하여 모든 네트워크 인터페이스에서 접근 가능하게 함
   app.listen(PORT, '0.0.0.0', () => {

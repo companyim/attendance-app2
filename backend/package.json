@@ -8,7 +8,8 @@
     "build": "node prebuild-migrate.js && npx prisma db push --accept-data-loss && npx prisma generate && tsc",
     "start": "node dist/server.js",
     "postinstall": "npx prisma generate",
-    "seed:departments": "tsx src/scripts/seedDepartments.ts"
+    "seed:departments": "tsx src/scripts/seedDepartments.ts",
+    "test:attendance-scope": "tsx src/utils/attendanceScope.test.ts"
   },
   "keywords": [
     "attendance",
