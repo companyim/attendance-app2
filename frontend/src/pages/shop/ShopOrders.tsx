@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import shopApi from '../../services/shopApi';
 import ZoomableImage from '../../components/shop/ZoomableImage';
+import { gallerySrcs } from '../../utils/productImages';
 
 interface OrderItem {
   id: string;
   quantity: number;
   priceAtOrder: number;
-  product: { name: string; imageUrl: string | null };
+  product: { name: string; imageUrl: string | null; imageUrls?: string[] };
 }
 
 interface Order {
@@ -78,6 +79,7 @@ export default function ShopOrders() {
                       {item.product.imageUrl ? (
                         <ZoomableImage
                           src={item.product.imageUrl}
+                          srcs={gallerySrcs(item.product)}
                           alt={item.product.name}
                           wrapperClassName="w-full h-full"
                           imgClassName="w-full h-full object-cover rounded-lg"

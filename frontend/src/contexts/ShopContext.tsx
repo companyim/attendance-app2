@@ -14,6 +14,7 @@ interface CartItem {
   name: string;
   talentPrice: number;
   imageUrl?: string;
+  imageUrls?: string[];
   quantity: number;
   stock: number;
 }

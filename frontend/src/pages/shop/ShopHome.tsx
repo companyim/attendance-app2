@@ -2,12 +2,14 @@ import { useState, useEffect } from 'react';
 import shopApi from '../../services/shopApi';
 import { useShop } from '../../contexts/ShopContext';
 import ZoomableImage from '../../components/shop/ZoomableImage';
+import { gallerySrcs } from '../../utils/productImages';
 
 interface Product {
   id: string;
   name: string;
   description: string | null;
   imageUrl: string | null;
+  imageUrls?: string[];
   talentPrice: number;
   category: string;
   stock: number;
@@ -103,6 +105,7 @@ export default function ShopHome() {
           {product.imageUrl ? (
             <ZoomableImage
               src={product.imageUrl}
+              srcs={gallerySrcs(product)}
               alt={product.name}
               wrapperClassName="w-full h-full"
               imgClassName="w-full h-full object-cover"
@@ -128,6 +131,7 @@ export default function ShopHome() {
               name: product.name,
               talentPrice: product.talentPrice,
               imageUrl: product.imageUrl || undefined,
+              imageUrls: Array.isArray(product.imageUrls) ? product.imageUrls : [],
               stock: product.stock,
             })}
             disabled={disabled}

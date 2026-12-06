@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useShop } from '../../contexts/ShopContext';
 import shopApi from '../../services/shopApi';
 import ZoomableImage from '../../components/shop/ZoomableImage';
+import { gallerySrcs } from '../../utils/productImages';
 
 export default function ShopCart() {
   const { cart, cartTotal, student, shopStatus, updateQuantity, removeFromCart, clearCart, refreshStudent } = useShop();
@@ -69,6 +70,12 @@ export default function ShopCart() {
               {item.imageUrl ? (
                 <ZoomableImage
                   src={item.imageUrl}
+                  srcs={gallerySrcs({
+                    productId: item.productId,
+                    name: item.name,
+                    imageUrl: item.imageUrl,
+                    imageUrls: item.imageUrls,
+                  })}
                   alt={item.name}
                   wrapperClassName="w-full h-full"
                   imgClassName="w-full h-full object-cover rounded-lg"

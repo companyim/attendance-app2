@@ -74,6 +74,24 @@ export async function updateShopStatus(req: Request, res: Response) {
   }
 }
 
+const MAX_EXTRA_IMAGES = 12;
+
+function parseImageUrls(value: unknown): string[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const urls: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string') continue;
+    const url = item.trim();
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    urls.push(url);
+    if (urls.length >= MAX_EXTRA_IMAGES) break;
+  }
+  return urls;
+}
+
 // ========== 상품 (공개) ==========
 
 export async function getProducts(req: Request, res: Response) {
@@ -131,7 +149,7 @@ export async function getCategories(req: Request, res: Response) {
 
 export async function createProduct(req: Request, res: Response) {
   try {
-    const { name, description, imageUrl, talentPrice, category, stock } = req.body;
+    const { name, description, imageUrl, imageUrls, talentPrice, category, stock } = req.body;
 
     if (!name || talentPrice === undefined) {
       return res.status(400).json({ error: '상품명과 달란트 가격은 필수입니다.' });
@@ -142,6 +160,7 @@ export async function createProduct(req: Request, res: Response) {
         name,
         description: description || null,
         imageUrl: imageUrl || null,
+        imageUrls: parseImageUrls(imageUrls) ?? [],
         talentPrice: parseInt(talentPrice, 10),
         category: category || '기타',
         stock: parseInt(stock, 10) || 0,
@@ -158,7 +177,8 @@ export async function createProduct(req: Request, res: Response) {
 export async function updateProduct(req: Request, res: Response) {
   try {
     const { id } = req.params;
-    const { name, description, imageUrl, talentPrice, category, stock, isActive } = req.body;
+    const { name, description, imageUrl, imageUrls, talentPrice, category, stock, isActive } = req.body;
+    const parsedImageUrls = parseImageUrls(imageUrls);
 
     const product = await prisma.product.update({
       where: { id },
@@ -166,6 +186,7 @@ export async function updateProduct(req: Request, res: Response) {
         ...(name !== undefined && { name }),
         ...(description !== undefined && { description: description || null }),
         ...(imageUrl !== undefined && { imageUrl: imageUrl || null }),
+        ...(parsedImageUrls !== undefined && { imageUrls: parsedImageUrls }),
         ...(talentPrice !== undefined && { talentPrice: parseInt(talentPrice, 10) }),
         ...(category !== undefined && { category }),
         ...(stock !== undefined && { stock: parseInt(stock, 10) }),
