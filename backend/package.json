@@ -10,7 +10,8 @@
     "postinstall": "npx prisma generate && node prebuild-migrate.js",
     "seed:departments": "tsx src/scripts/seedDepartments.ts",
     "test:attendance-scope": "tsx src/utils/attendanceScope.test.ts",
-    "test:overlap-restore": "tsx src/utils/overlapRestore.test.ts"
+    "test:overlap-restore": "tsx src/utils/overlapRestore.test.ts",
+    "test:statistics-helpers": "tsx src/utils/statisticsHelpers.test.ts"
   },
   "keywords": [
     "attendance",
