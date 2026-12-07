@@ -11,7 +11,8 @@
     "seed:departments": "tsx src/scripts/seedDepartments.ts",
     "test:attendance-scope": "tsx src/utils/attendanceScope.test.ts",
     "test:overlap-restore": "tsx src/utils/overlapRestore.test.ts",
-    "test:statistics-helpers": "tsx src/utils/statisticsHelpers.test.ts"
+    "test:statistics-helpers": "tsx src/utils/statisticsHelpers.test.ts",
+    "test:admin-password": "tsx src/utils/adminPassword.test.ts"
   },
   "keywords": [
     "attendance",
