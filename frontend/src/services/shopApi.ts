@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { clearStudentAuth, getAuthItem } from '../utils/authStorage';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 
@@ -8,7 +9,7 @@ const shopApi = axios.create({
 });
 
 shopApi.interceptors.request.use((config) => {
-  const studentToken = localStorage.getItem('studentToken');
+  const studentToken = getAuthItem('studentToken');
   if (studentToken) {
     config.headers.Authorization = `Bearer ${studentToken}`;
   }
@@ -19,8 +20,7 @@ shopApi.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      localStorage.removeItem('studentToken');
-      localStorage.removeItem('studentInfo');
+      clearStudentAuth();
       window.location.href = '/shop/login';
     }
     return Promise.reject(error);

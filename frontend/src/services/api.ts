@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { clearAdminAuth, getAuthItem } from '../utils/authStorage';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 
@@ -13,7 +14,7 @@ const api = axios.create({
 api.interceptors.request.use(
   (config) => {
     // 관리자 인증 토큰이 있다면 추가
-    const adminToken = localStorage.getItem('adminToken');
+    const adminToken = getAuthItem('adminToken');
     if (adminToken) {
       config.headers.Authorization = `Bearer ${adminToken}`;
     }
@@ -34,7 +35,7 @@ api.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       // 인증 오류 시 관리자 토큰 제거
-      localStorage.removeItem('adminToken');
+      clearAdminAuth();
       window.location.href = '/admin/login';
     }
     // 네트워크 오류(연결 거부, CORS, 타임아웃 등) 시 안내 메시지 부여

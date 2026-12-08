@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Routes, Route, NavLink, Navigate } from 'react-router-dom';
 import api from '../services/api';
+import { clearAdminAuth } from '../utils/authStorage';
 import DoctrineAttendanceCheck from '../components/attendance/DoctrineAttendanceCheck';
 import MassAttendanceCheck from '../components/attendance/MassAttendanceCheck';
 import DepartmentAttendanceCheck from '../components/attendance/DepartmentAttendanceCheck';
@@ -39,10 +40,10 @@ export default function AdminDashboard() {
   const handleLogout = async () => {
     try {
       await api.post('/auth/admin/logout');
-      localStorage.removeItem('adminToken');
+      clearAdminAuth();
       navigate('/admin/login');
     } catch (error) {
-      localStorage.removeItem('adminToken');
+      clearAdminAuth();
       navigate('/admin/login');
     }
   };
