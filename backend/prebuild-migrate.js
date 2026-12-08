@@ -123,6 +123,45 @@ async function migrateAttendanceScope(client) {
   console.log('[PreBuild] attendance scope_key migration complete');
 }
 
+/**
+ * 신청 시 달란트 차감 표시 컬럼. 추가만 하고 행/잔액은 건드리지 않는다.
+ * 실제 대기 주문 차감은 서버 기동 시 chargePendingOrderTalent 가 멱등으로 한다.
+ */
+async function migrateShopTalentChargeColumns(client) {
+  const { rows: orderTable } = await client.query(`
+    SELECT table_name FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'orders'
+  `);
+  if (orderTable.length === 0) {
+    console.log('[PreBuild] orders table missing - skip shop talent columns');
+    return;
+  }
+
+  await client.query(`
+    ALTER TABLE "orders"
+    ADD COLUMN IF NOT EXISTS "talent_deducted" BOOLEAN NOT NULL DEFAULT false
+  `);
+
+  const { rows: txTable } = await client.query(`
+    SELECT table_name FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'talent_transactions'
+  `);
+  if (txTable.length === 0) {
+    console.log('[PreBuild] talent_transactions table missing - skip order_id column');
+    return;
+  }
+
+  await client.query(`
+    ALTER TABLE "talent_transactions"
+    ADD COLUMN IF NOT EXISTS "order_id" TEXT
+  `);
+  await client.query(`
+    CREATE INDEX IF NOT EXISTS "talent_transactions_order_id_idx"
+    ON "talent_transactions"("order_id")
+  `);
+  console.log('[PreBuild] shop talent charge columns ready');
+}
+
 async function migrate() {
   const url = process.env.DATABASE_URL;
   if (!url || url.startsWith('file:')) {
@@ -136,6 +175,7 @@ async function migrate() {
   try {
     await migrateDepartmentJoin(client);
     await migrateAttendanceScope(client);
+    await migrateShopTalentChargeColumns(client);
   } catch (err) {
     console.error('[PreBuild] Migration error:', err.message);
     process.exitCode = 1;

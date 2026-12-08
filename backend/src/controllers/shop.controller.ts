@@ -5,10 +5,10 @@ import {
   canCancelOrder,
   cancelActorLabel,
   cancelBlockedReason,
-  cancelRefundsTalent,
-  talentRefundAmount,
+  cancelRestoresStock,
   type CancelActor,
 } from '../utils/orderCancel';
+import { chargeOrderTalent, orderItemNames, refundOrderTalent } from '../utils/shopOrderTalent';
 
 const ORDER_STATUS_LABEL: Record<string, string> = {
   pending: '대기중',
@@ -279,21 +279,48 @@ export async function createOrder(req: Request, res: Response) {
     }
 
     const memo = typeof studentMemo === 'string' ? studentMemo.trim().slice(0, 300) : '';
+    const itemNames = orderItems
+      .map((item) => {
+        const product = productMap.get(item.productId)!;
+        return item.quantity > 1 ? `${product.name} x${item.quantity}` : product.name;
+      })
+      .join(', ');
 
-    const order = await prisma.order.create({
-      data: {
-        studentId,
-        totalTalent,
-        studentMemo: memo || null,
-        items: { create: orderItems },
-      },
-      include: {
-        items: { include: { product: true } },
-        student: true,
-      },
-    });
+    try {
+      const order = await prisma.$transaction(async (tx) => {
+        const created = await tx.order.create({
+          data: {
+            studentId,
+            totalTalent,
+            studentMemo: memo || null,
+            items: { create: orderItems },
+          },
+        });
 
-    return res.status(201).json(order);
+        const charged = await chargeOrderTalent(tx, created.id, itemNames);
+        if (charged === 'insufficient') {
+          throw Object.assign(new Error('INSUFFICIENT_TALENT'), { code: 'INSUFFICIENT_TALENT' });
+        }
+
+        return tx.order.findUniqueOrThrow({
+          where: { id: created.id },
+          include: {
+            items: { include: { product: true } },
+            student: true,
+          },
+        });
+      });
+
+      return res.status(201).json(order);
+    } catch (error: any) {
+      if (error?.code === 'INSUFFICIENT_TALENT' || error?.message === 'INSUFFICIENT_TALENT') {
+        const latest = await prisma.student.findUnique({ where: { id: studentId } });
+        return res.status(400).json({
+          error: `달란트가 부족합니다. (보유: ${latest?.talent ?? student.talent}개, 필요: ${totalTalent}개)`,
+        });
+      }
+      throw error;
+    }
   } catch (error) {
     console.error('주문 생성 오류:', error);
     return res.status(500).json({ error: '신청 중 오류가 발생했습니다.' });
@@ -445,43 +472,48 @@ export async function approveOrder(req: Request, res: Response) {
     if (!order) return res.status(404).json({ error: '신청을 찾을 수 없습니다.' });
     if (order.status !== 'pending') return res.status(400).json({ error: '이미 처리된 신청입니다.' });
 
-    if (order.student.talent < order.totalTalent) {
-      return res.status(400).json({
-        error: `학생의 달란트가 부족합니다. (보유: ${order.student.talent}개, 필요: ${order.totalTalent}개)`,
-      });
-    }
+    const itemNames = orderItemNames(order.items);
 
-    const itemNames = order.items.map(i => i.product.name).join(', ');
-
-    await prisma.$transaction(async (tx) => {
-      await tx.order.update({
-        where: { id },
-        data: { status: 'approved', adminMemo: adminMemo || null },
-      });
-
-      await tx.student.update({
-        where: { id: order.studentId },
-        data: { talent: { decrement: order.totalTalent } },
-      });
-
-      await tx.talentTransaction.create({
-        data: {
-          studentId: order.studentId,
-          type: 'spend',
-          amount: -order.totalTalent,
-          reason: `상품 신청: ${itemNames}`,
-        },
-      });
-
-      for (const item of order.items) {
-        if (item.product.stock > 0) {
-          await tx.product.update({
-            where: { id: item.productId },
-            data: { stock: { decrement: item.quantity } },
-          });
+    try {
+      await prisma.$transaction(async (tx) => {
+        const current = await tx.order.findUnique({ where: { id } });
+        if (!current || current.status !== 'pending') {
+          throw Object.assign(new Error('이미 처리된 신청입니다.'), { code: 'ALREADY_PROCESSED' });
         }
+
+        if (!current.talentDeducted) {
+          const charged = await chargeOrderTalent(tx, id, itemNames);
+          if (charged === 'insufficient') {
+            throw Object.assign(new Error('INSUFFICIENT_TALENT'), { code: 'INSUFFICIENT_TALENT' });
+          }
+        }
+
+        await tx.order.update({
+          where: { id },
+          data: { status: 'approved', adminMemo: adminMemo || null },
+        });
+
+        for (const item of order.items) {
+          if (item.product.stock > 0) {
+            await tx.product.update({
+              where: { id: item.productId },
+              data: { stock: { decrement: item.quantity } },
+            });
+          }
+        }
+      });
+    } catch (error: any) {
+      if (error?.code === 'INSUFFICIENT_TALENT' || error?.message === 'INSUFFICIENT_TALENT') {
+        const latest = await prisma.student.findUnique({ where: { id: order.studentId } });
+        return res.status(400).json({
+          error: `학생의 달란트가 부족합니다. (보유: ${latest?.talent ?? order.student.talent}개, 필요: ${order.totalTalent}개)`,
+        });
       }
-    });
+      if (error?.code === 'ALREADY_PROCESSED') {
+        return res.status(400).json({ error: '이미 처리된 신청입니다.' });
+      }
+      throw error;
+    }
 
     return res.json({ message: '신청이 승인되었습니다.' });
   } catch (error) {
@@ -495,16 +527,42 @@ export async function rejectOrder(req: Request, res: Response) {
     const { id } = req.params;
     const { adminMemo } = req.body;
 
-    const order = await prisma.order.findUnique({ where: { id } });
+    const order = await prisma.order.findUnique({
+      where: { id },
+      include: { items: { include: { product: true } } },
+    });
     if (!order) return res.status(404).json({ error: '신청을 찾을 수 없습니다.' });
     if (order.status !== 'pending') return res.status(400).json({ error: '이미 처리된 신청입니다.' });
 
-    await prisma.order.update({
-      where: { id },
-      data: { status: 'rejected', adminMemo: adminMemo || null },
-    });
+    const itemNames = orderItemNames(order.items);
+    let refunded = 0;
+    try {
+      refunded = await prisma.$transaction(async (tx) => {
+        const current = await tx.order.findUnique({ where: { id } });
+        if (!current || current.status !== 'pending') {
+          throw Object.assign(new Error('이미 처리된 신청입니다.'), { code: 'ALREADY_PROCESSED' });
+        }
 
-    return res.json({ message: '신청이 거절되었습니다.' });
+        const refund = await refundOrderTalent(tx, id, itemNames);
+        await tx.order.update({
+          where: { id },
+          data: { status: 'rejected', adminMemo: adminMemo || null },
+        });
+        return refund.amount;
+      });
+    } catch (error: any) {
+      if (error?.code === 'ALREADY_PROCESSED') {
+        return res.status(400).json({ error: '이미 처리된 신청입니다.' });
+      }
+      throw error;
+    }
+
+    return res.json({
+      message: refunded > 0
+        ? `신청이 거절되었고 ${refunded} 달란트가 환불되었습니다.`
+        : '신청이 거절되었습니다.',
+      refundedTalent: refunded,
+    });
   } catch (error) {
     console.error('주문 거절 오류:', error);
     return res.status(500).json({ error: '거절 처리 중 오류가 발생했습니다.' });
@@ -533,7 +591,7 @@ async function cancelOrderByActor(
     return { status: 400, error: cancelBlockedReason(order.status) };
   }
 
-  const itemNames = order.items.map(i => i.product.name).join(', ');
+  const itemNames = orderItemNames(order.items);
   const memo = typeof options.adminMemo === 'string' ? options.adminMemo.trim().slice(0, 300) : '';
   let previousStatus = order.status;
   let refundAmount = 0;
@@ -545,7 +603,8 @@ async function cancelOrderByActor(
     }
 
     previousStatus = current.status;
-    refundAmount = talentRefundAmount(current.status, current.totalTalent);
+    const refund = await refundOrderTalent(tx, orderId, itemNames);
+    refundAmount = refund.amount;
 
     await tx.order.update({
       where: { id: orderId },
@@ -557,21 +616,7 @@ async function cancelOrderByActor(
       },
     });
 
-    if (cancelRefundsTalent(current.status) && refundAmount > 0) {
-      await tx.student.update({
-        where: { id: order.studentId },
-        data: { talent: { increment: refundAmount } },
-      });
-
-      await tx.talentTransaction.create({
-        data: {
-          studentId: order.studentId,
-          type: 'earn',
-          amount: refundAmount,
-          reason: `상품 신청 취소 환불: ${itemNames}`,
-        },
-      });
-
+    if (cancelRestoresStock(previousStatus)) {
       for (const item of order.items) {
         await tx.product.update({
           where: { id: item.productId },

@@ -13,6 +13,7 @@ interface Order {
   id: string;
   status: string;
   totalTalent: number;
+  talentDeducted?: boolean;
   studentMemo: string | null;
   adminMemo: string | null;
   cancelledBy: string | null;
@@ -71,7 +72,7 @@ export default function AdminShopOrders() {
   useEffect(() => { fetchOrders(); }, [filter]);
 
   const handleApprove = async (id: string) => {
-    if (!confirm('이 신청을 승인하시겠습니까? 학생의 달란트가 차감됩니다.')) return;
+    if (!confirm('이 신청을 승인하시겠습니까? 달란트는 신청 때 이미 차감되어 있습니다.')) return;
     setProcessing(id);
     try {
       await api.put(`/shop/orders/${id}/approve`);
@@ -84,6 +85,7 @@ export default function AdminShopOrders() {
   };
 
   const handleReject = async (id: string) => {
+    if (!confirm('이 신청을 거절할까요? 차감된 달란트는 환불됩니다.')) return;
     const memo = prompt('거절 사유를 입력하세요 (선택)');
     setProcessing(id);
     try {
@@ -97,8 +99,9 @@ export default function AdminShopOrders() {
   };
 
   const handleCancel = async (order: Order) => {
-    const refundHint = order.status === 'approved'
-      ? `\n승인된 신청이라 ${order.totalTalent} 달란트가 환불됩니다.`
+    const willRefund = order.talentDeducted !== false;
+    const refundHint = willRefund
+      ? `\n${order.totalTalent} 달란트가 환불됩니다.`
       : '';
     if (!confirm(`${order.student.name} 학생의 신청을 취소할까요?${refundHint}`)) return;
     const memo = prompt('취소 메모를 입력하세요 (선택)') || undefined;
@@ -206,15 +209,15 @@ export default function AdminShopOrders() {
                 <div className="flex gap-2">
                   {order.status === 'pending' && (
                     <>
-                      <Button onClick={() => handleApprove(order.id)} isLoading={processing === order.id} disabled={order.student.talent < order.totalTalent}>
-                        {order.student.talent < order.totalTalent ? '달란트 부족' : '승인'}
+                      <Button onClick={() => handleApprove(order.id)} isLoading={processing === order.id}>
+                        승인
                       </Button>
                       <Button variant="danger" onClick={() => handleReject(order.id)} isLoading={processing === order.id}>거절</Button>
                     </>
                   )}
                   {(order.status === 'pending' || order.status === 'approved') && (
                     <Button variant="secondary" onClick={() => handleCancel(order)} isLoading={processing === order.id}>
-                      {order.status === 'approved' ? '취소(환불)' : '신청 취소'}
+                      {order.talentDeducted !== false ? '취소(환불)' : '신청 취소'}
                     </Button>
                   )}
                 </div>
