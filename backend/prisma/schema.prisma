@@ -51,6 +51,7 @@ model Student {
   attendance          Attendance[]
   talentTransactions  TalentTransaction[]
   orders              Order[]
+  messages            Message[]
 
   @@index([grade], name: "students_grade_idx")
   @@index([name], name: "students_name_idx")
@@ -151,14 +152,16 @@ model Product {
 
 // 주문(신청) 테이블
 model Order {
-  id          String   @id @default(uuid())
-  studentId   String   @map("student_id")
-  status      String   @default("pending") // 'pending' | 'approved' | 'rejected'
-  totalTalent Int      @map("total_talent")
-  studentMemo String?  @map("student_memo")
-  adminMemo   String?  @map("admin_memo")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  id          String    @id @default(uuid())
+  studentId   String    @map("student_id")
+  status      String    @default("pending") // 'pending' | 'approved' | 'rejected' | 'cancelled'
+  totalTalent Int       @map("total_talent")
+  studentMemo String?   @map("student_memo")
+  adminMemo   String?   @map("admin_memo")
+  cancelledBy String?   @map("cancelled_by") // 'student' | 'admin'
+  cancelledAt DateTime? @map("cancelled_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
 
   student Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
   items   OrderItem[]
@@ -182,4 +185,22 @@ model OrderItem {
 
   @@index([orderId], name: "order_items_order_id_idx")
   @@map("order_items")
+}
+
+// 관리자가 학생에게 보내는 쪽지
+model Message {
+  id        String    @id @default(uuid())
+  studentId String    @map("student_id")
+  title     String
+  body      String
+  isRead    Boolean   @default(false) @map("is_read")
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId], name: "messages_student_id_idx")
+  @@index([isRead], name: "messages_is_read_idx")
+  @@index([createdAt(sort: Desc)], name: "messages_created_at_idx")
+  @@map("messages")
 }

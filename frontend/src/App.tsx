@@ -9,6 +9,7 @@ import ShopLogin from './pages/shop/ShopLogin';
 import ShopHome from './pages/shop/ShopHome';
 import ShopCart from './pages/shop/ShopCart';
 import ShopOrders from './pages/shop/ShopOrders';
+import ShopMessages from './pages/shop/ShopMessages';
 
 function App() {
   return (
@@ -25,6 +26,7 @@ function App() {
             <Route index element={<ShopHome />} />
             <Route path="cart" element={<ShopCart />} />
             <Route path="orders" element={<ShopOrders />} />
+            <Route path="messages" element={<ShopMessages />} />
           </Route>
         </Routes>
       </ShopProvider>

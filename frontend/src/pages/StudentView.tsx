@@ -6,6 +6,7 @@ import { Department } from '../types/Department';
 import Button from '../components/common/Button';
 import Modal from '../components/common/Modal';
 import TalentHistoryModal from '../components/common/TalentHistoryModal';
+import StudentMessages from '../components/student/StudentMessages';
 
 interface Attendance {
   id: string;
@@ -159,6 +160,8 @@ export default function StudentView() {
             </div>
           </div>
         </div>
+
+        <StudentMessages studentId={student.id} />
 
         <div className="bg-white rounded-lg shadow-md p-6 mb-6">
           <h2 className="text-xl font-bold mb-1">미사 출석 현황</h2>

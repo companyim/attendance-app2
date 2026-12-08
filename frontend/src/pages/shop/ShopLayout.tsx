@@ -1,17 +1,34 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useShop } from '../../contexts/ShopContext';
+import shopApi from '../../services/shopApi';
 
 export default function ShopLayout() {
   const { student, cart, logout, shopStatus, refreshShopStatus } = useShop();
   const location = useLocation();
   const navigate = useNavigate();
+  const [unreadCount, setUnreadCount] = useState(0);
 
   const isActive = (path: string) => location.pathname === path;
 
   useEffect(() => {
     refreshShopStatus();
   }, [refreshShopStatus]);
+
+  useEffect(() => {
+    if (!student) {
+      setUnreadCount(0);
+      return;
+    }
+    const loadUnread = () => {
+      shopApi.get('/messages/my/unread-count')
+        .then((res) => setUnreadCount(res.data.unreadCount || 0))
+        .catch(() => setUnreadCount(0));
+    };
+    loadUnread();
+    window.addEventListener('shop-messages-changed', loadUnread);
+    return () => window.removeEventListener('shop-messages-changed', loadUnread);
+  }, [student, location.pathname]);
 
   useEffect(() => {
     if (!student && !location.pathname.includes('/login')) {
@@ -64,6 +81,7 @@ export default function ShopLayout() {
             {[
               { path: '/shop', label: '상품' },
               { path: '/shop/orders', label: '신청내역' },
+              { path: '/shop/messages', label: unreadCount > 0 ? `쪽지 (${unreadCount})` : '쪽지' },
               { path: '/', label: '출석부로' },
             ].map(({ path, label }) => (
               <Link

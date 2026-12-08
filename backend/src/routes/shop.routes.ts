@@ -13,6 +13,7 @@ router.get('/products/:id', shopController.getProduct);
 
 router.post('/orders', requireStudent, shopController.createOrder);
 router.get('/orders/my', requireStudent, shopController.getMyOrders);
+router.put('/orders/:id/cancel', requireStudent, shopController.cancelMyOrder);
 
 router.put('/status', requireAdmin, shopController.updateShopStatus);
 router.post('/products', requireAdmin, shopController.createProduct);
@@ -22,5 +23,6 @@ router.get('/orders', requireAdmin, shopController.getAllOrders);
 router.get('/orders/export-excel', requireAdmin, shopController.exportOrdersExcel);
 router.put('/orders/:id/approve', requireAdmin, shopController.approveOrder);
 router.put('/orders/:id/reject', requireAdmin, shopController.rejectOrder);
+router.put('/orders/:id/cancel-admin', requireAdmin, shopController.cancelOrderByAdmin);
 
 export default router;

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import shopApi from '../../services/shopApi';
 import ZoomableImage from '../../components/shop/ZoomableImage';
 import { gallerySrcs } from '../../utils/productImages';
+import { useShop } from '../../contexts/ShopContext';
 
 interface OrderItem {
   id: string;
@@ -16,6 +17,7 @@ interface Order {
   totalTalent: number;
   studentMemo: string | null;
   adminMemo: string | null;
+  cancelledBy: string | null;
   createdAt: string;
   items: OrderItem[];
 }
@@ -24,11 +26,14 @@ const STATUS_MAP: Record<string, { label: string; color: string }> = {
   pending: { label: '대기중', color: 'bg-yellow-100 text-yellow-700' },
   approved: { label: '승인', color: 'bg-green-100 text-green-700' },
   rejected: { label: '거절', color: 'bg-red-100 text-red-700' },
+  cancelled: { label: '취소', color: 'bg-gray-100 text-gray-600' },
 };
 
 export default function ShopOrders() {
+  const { refreshStudent } = useShop();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [cancelling, setCancelling] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -47,6 +52,26 @@ export default function ShopOrders() {
   const formatDate = (d: string) => {
     const date = new Date(d);
     return `${date.getMonth() + 1}/${date.getDate()} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  };
+
+  const handleCancel = async (order: Order) => {
+    const refundHint = order.status === 'approved'
+      ? `\n승인된 신청이라 ${order.totalTalent} 달란트가 환불됩니다.`
+      : '';
+    if (!confirm(`이 신청을 취소할까요?${refundHint}`)) return;
+
+    setCancelling(order.id);
+    try {
+      const res = await shopApi.put(`/shop/orders/${order.id}/cancel`);
+      alert(res.data.message || '신청이 취소되었습니다.');
+      const refreshed = await shopApi.get('/shop/orders/my');
+      setOrders(refreshed.data.orders);
+      await refreshStudent();
+    } catch (err: any) {
+      alert(err.response?.data?.error || '취소에 실패했습니다.');
+    } finally {
+      setCancelling(null);
+    }
   };
 
   if (loading) return <div className="text-center py-12 text-gray-500">불러오는 중...</div>;
@@ -94,10 +119,25 @@ export default function ShopOrders() {
                   </div>
                 ))}
               </div>
-              <div className="mt-3 pt-3 border-t flex justify-between items-center">
+              <div className="mt-3 pt-3 border-t flex justify-between items-center gap-3">
                 <span className="text-sm text-gray-500">합계</span>
                 <span className="font-bold text-amber-600">{order.totalTalent}🪙</span>
               </div>
+              {(order.status === 'pending' || order.status === 'approved') && (
+                <button
+                  type="button"
+                  onClick={() => handleCancel(order)}
+                  disabled={cancelling === order.id}
+                  className="mt-3 w-full py-2 text-sm rounded-lg border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50"
+                >
+                  {cancelling === order.id ? '취소 중...' : order.status === 'approved' ? '취소하고 달란트 환불' : '신청 취소'}
+                </button>
+              )}
+              {order.status === 'cancelled' && (
+                <p className="mt-2 text-xs text-gray-500">
+                  {order.cancelledBy === 'admin' ? '관리자가 취소했습니다.' : '학생이 취소했습니다.'}
+                </p>
+              )}
               {order.studentMemo && <p className="mt-2 text-xs text-gray-600 bg-amber-50 p-2 rounded whitespace-pre-wrap">요청사항: {order.studentMemo}</p>}
               {order.adminMemo && <p className="mt-2 text-xs text-gray-500 bg-gray-50 p-2 rounded">관리자 메모: {order.adminMemo}</p>}
             </div>
