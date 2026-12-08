@@ -185,6 +185,32 @@ async function migrateMessageDirection(client) {
   console.log('[PreBuild] messages.direction column ready');
 }
 
+/**
+ * 쇼핑몰 로그인 공지 테이블. 추가만 하고 기존 행은 건드리지 않는다.
+ */
+async function migrateShopNotices(client) {
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS "shop_notices" (
+      "id" TEXT NOT NULL,
+      "title" TEXT NOT NULL,
+      "body" TEXT NOT NULL,
+      "is_published" BOOLEAN NOT NULL DEFAULT true,
+      "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT "shop_notices_pkey" PRIMARY KEY ("id")
+    )
+  `);
+  await client.query(`
+    CREATE INDEX IF NOT EXISTS "shop_notices_is_published_idx"
+    ON "shop_notices"("is_published")
+  `);
+  await client.query(`
+    CREATE INDEX IF NOT EXISTS "shop_notices_created_at_idx"
+    ON "shop_notices"("created_at" DESC)
+  `);
+  console.log('[PreBuild] shop_notices table ready');
+}
+
 async function migrate() {
   const url = process.env.DATABASE_URL;
   if (!url || url.startsWith('file:')) {
@@ -200,6 +226,7 @@ async function migrate() {
     await migrateAttendanceScope(client);
     await migrateShopTalentChargeColumns(client);
     await migrateMessageDirection(client);
+    await migrateShopNotices(client);
   } catch (err) {
     console.error('[PreBuild] Migration error:', err.message);
     process.exitCode = 1;

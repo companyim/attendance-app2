@@ -45,6 +45,9 @@ export default function AdminShopLayout() {
         <NavLink to="/admin/dashboard/shop/orders" className={subNavClass}>
           신청관리
         </NavLink>
+        <NavLink to="/admin/dashboard/shop/notices" className={subNavClass}>
+          공지관리
+        </NavLink>
         <NavLink to="/admin/dashboard/shop/messages" className={subNavClass}>
           쪽지관리
           {inboxUnread > 0 && (

@@ -10,6 +10,7 @@ import Statistics from './Statistics';
 import AdminShopLayout from './AdminShopLayout';
 import AdminShopProducts from './AdminShopProducts';
 import AdminShopOrders from './AdminShopOrders';
+import AdminShopNotices from './AdminShopNotices';
 import AdminShopStats from './AdminShopStats';
 import AdminMessages from './AdminMessages';
 import Button from '../components/common/Button';
@@ -136,6 +137,7 @@ export default function AdminDashboard() {
             <Route index element={<Navigate to="products" replace />} />
             <Route path="products" element={<AdminShopProducts />} />
             <Route path="orders" element={<AdminShopOrders />} />
+            <Route path="notices" element={<AdminShopNotices />} />
             <Route path="messages" element={<AdminMessages />} />
             <Route path="stats" element={<AdminShopStats />} />
           </Route>
