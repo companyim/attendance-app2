@@ -23,16 +23,14 @@ export default function Statistics() {
   const [overview, setOverview] = useState<any>(null);
   const [gradesComparison, setGradesComparison] = useState<any>(null);
   const [departmentsComparison, setDepartmentsComparison] = useState<any>(null);
-  const [talentStats, setTalentStats] = useState<any>(null);
   const [dateGradeComparison, setDateGradeComparison] = useState<DateGradeData[]>([]);
   const [dateDoctrineMassComparison, setDateDoctrineMassComparison] = useState<DateDoctrineMassData[]>([]);
   const [dateDepartmentComparison, setDateDepartmentComparison] = useState<DateDepartmentData[]>([]);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
-  const [exportingTalent, setExportingTalent] = useState(false);
   const [selectedGrade, setSelectedGrade] = useState<string>('');
   const [selectedDepartment, setSelectedDepartment] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<'overview' | 'dateGrade' | 'dateDoctrineMass' | 'dateDepartment' | 'talentShop'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'dateGrade' | 'dateDoctrineMass' | 'dateDepartment'>('overview');
 
   const { departments } = useDepartments();
 
@@ -47,11 +45,10 @@ export default function Statistics() {
       if (selectedGrade) params.grade = selectedGrade;
       if (selectedDepartment) params.departmentId = selectedDepartment;
 
-      const [overviewRes, gradesRes, deptRes, talentRes, dateGradeRes, dateDoctrineMassRes, dateDeptRes] = await Promise.all([
+      const [overviewRes, gradesRes, deptRes, dateGradeRes, dateDoctrineMassRes, dateDeptRes] = await Promise.all([
         api.get('/statistics/overview', { params }),
         api.get('/statistics/grades'),
         api.get('/statistics/departments'),
-        api.get('/statistics/talent', { params }),
         api.get('/statistics/date-grade-comparison'),
         api.get('/statistics/date-doctrine-mass-comparison'),
         api.get('/statistics/date-department-comparison'),
@@ -60,7 +57,6 @@ export default function Statistics() {
       setOverview(overviewRes.data);
       setGradesComparison(gradesRes.data.comparison);
       setDepartmentsComparison(deptRes.data.comparison);
-      setTalentStats(talentRes.data);
       setDateGradeComparison(dateGradeRes.data.comparison || []);
       setDateDoctrineMassComparison(dateDoctrineMassRes.data.comparison || []);
       setDateDepartmentComparison(dateDeptRes.data.comparison || []);
@@ -94,26 +90,6 @@ export default function Statistics() {
       alert('엑셀 내보내기에 실패했습니다.');
     } finally {
       setExporting(false);
-    }
-  };
-
-  const handleExportTalentExcel = async () => {
-    setExportingTalent(true);
-    try {
-      const params: any = {};
-      if (selectedGrade) params.grade = selectedGrade;
-      if (selectedDepartment) params.departmentId = selectedDepartment;
-
-      const response = await api.get('/statistics/talent-export-excel', {
-        params,
-        responseType: 'blob',
-      });
-      downloadBlob(response.data, `달란트상점_학생별내역_${new Date().toISOString().split('T')[0]}.xlsx`);
-    } catch (error) {
-      console.error('달란트 엑셀 내보내기 실패:', error);
-      alert('달란트 엑셀 내보내기에 실패했습니다.');
-    } finally {
-      setExportingTalent(false);
     }
   };
 
@@ -179,19 +155,9 @@ export default function Statistics() {
         >
           날짜별 부서 출석
         </button>
-        <button
-          onClick={() => setActiveTab('talentShop')}
-          className={`px-4 py-2 rounded-t-lg font-medium ${
-            activeTab === 'talentShop'
-              ? 'bg-amber-600 text-white'
-              : 'bg-gray-100 hover:bg-gray-200'
-          }`}
-        >
-          달란트 상점
-        </button>
       </div>
 
-      {(activeTab === 'overview' || activeTab === 'talentShop') && (
+      {activeTab === 'overview' && (
         <div className="bg-white rounded-lg shadow-md p-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
@@ -513,79 +479,6 @@ export default function Statistics() {
             <span className="flex items-center gap-1"><span className="w-3 h-3 bg-orange-500 rounded"></span> 40-59%</span>
             <span className="flex items-center gap-1"><span className="w-3 h-3 bg-red-500 rounded"></span> 40% 미만</span>
           </div>
-        </div>
-      )}
-
-      {activeTab === 'talentShop' && (
-        <div className="space-y-6">
-          <div className="bg-white rounded-lg shadow-md p-6">
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
-              <div>
-                <h2 className="text-xl font-bold">달란트 상점 통계</h2>
-                <p className="text-sm text-gray-500 mt-1">
-                  학생별 현재 달란트, 사용한 달란트 내역, 남은 달란트 내역을 엑셀로 받습니다. 출석부 엑셀보내기와는 다른 파일입니다.
-                </p>
-              </div>
-              <Button onClick={handleExportTalentExcel} isLoading={exportingTalent} variant="primary">
-                달란트 내역 엑셀 다운로드
-              </Button>
-            </div>
-            {talentStats ? (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div className="text-center p-4 bg-amber-50 rounded-lg">
-                  <div className="text-2xl font-bold text-amber-700">{talentStats.studentCount}</div>
-                  <div className="text-gray-600">학생 수</div>
-                </div>
-                <div className="text-center p-4 bg-yellow-50 rounded-lg">
-                  <div className="text-2xl font-bold text-yellow-700">{talentStats.totalTalent}</div>
-                  <div className="text-gray-600">현재 달란트 합계</div>
-                </div>
-                <div className="text-center p-4 bg-red-50 rounded-lg">
-                  <div className="text-2xl font-bold text-red-600">{talentStats.totalUsedTalent ?? 0}</div>
-                  <div className="text-gray-600">사용한 달란트 합계</div>
-                </div>
-                <div className="text-center p-4 bg-green-50 rounded-lg">
-                  <div className="text-2xl font-bold text-green-700">{talentStats.totalRemainingTalent ?? talentStats.totalTalent}</div>
-                  <div className="text-gray-600">남은 달란트 합계</div>
-                </div>
-              </div>
-            ) : (
-              <p className="text-gray-500 text-center py-8">달란트 통계가 없습니다.</p>
-            )}
-          </div>
-
-          {talentStats?.students?.length > 0 && (
-            <div className="bg-white rounded-lg shadow-md p-6">
-              <h3 className="text-lg font-bold mb-4">학생별 달란트</h3>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-amber-50">
-                    <tr>
-                      <th className="px-3 py-2 text-left font-medium">이름</th>
-                      <th className="px-3 py-2 text-left font-medium">학년</th>
-                      <th className="px-3 py-2 text-right font-medium">현재 달란트</th>
-                      <th className="px-3 py-2 text-right font-medium">사용한 달란트</th>
-                      <th className="px-3 py-2 text-right font-medium">남은 달란트</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {talentStats.students.map((student: any) => (
-                      <tr key={student.id} className="border-t hover:bg-gray-50">
-                        <td className="px-3 py-2">
-                          {student.name}
-                          {student.baptismName ? ` (${student.baptismName})` : ''}
-                        </td>
-                        <td className="px-3 py-2">{student.grade}</td>
-                        <td className="px-3 py-2 text-right font-medium">{student.currentTalent}</td>
-                        <td className="px-3 py-2 text-right text-red-600">{student.usedTalent}</td>
-                        <td className="px-3 py-2 text-right text-green-700">{student.remainingTalent}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
         </div>
       )}
     </div>

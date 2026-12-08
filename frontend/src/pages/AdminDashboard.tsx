@@ -1,15 +1,16 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, Routes, Route, NavLink } from 'react-router-dom';
+import { useNavigate, Routes, Route, NavLink, Navigate } from 'react-router-dom';
 import api from '../services/api';
 import DoctrineAttendanceCheck from '../components/attendance/DoctrineAttendanceCheck';
 import MassAttendanceCheck from '../components/attendance/MassAttendanceCheck';
 import DepartmentAttendanceCheck from '../components/attendance/DepartmentAttendanceCheck';
 import StudentManagement from './StudentManagement';
 import Statistics from './Statistics';
+import AdminShopLayout from './AdminShopLayout';
 import AdminShopProducts from './AdminShopProducts';
 import AdminShopOrders from './AdminShopOrders';
+import AdminShopStats from './AdminShopStats';
 import AdminMessages from './AdminMessages';
-import ShopStatusControl from '../components/shop/ShopStatusControl';
 import Button from '../components/common/Button';
 
 export default function AdminDashboard() {
@@ -112,47 +113,15 @@ export default function AdminDashboard() {
               통계
             </NavLink>
             <NavLink
-              to="/admin/dashboard/shop-products"
+              to="/admin/dashboard/shop"
               className={({ isActive }) =>
                 `px-4 py-2 rounded-lg ${isActive ? 'bg-amber-600 text-white' : 'bg-gray-100 hover:bg-gray-200'}`
               }
             >
-              상품관리
-            </NavLink>
-            <NavLink
-              to="/admin/dashboard/shop-orders"
-              className={({ isActive }) =>
-                `px-4 py-2 rounded-lg ${isActive ? 'bg-amber-600 text-white' : 'bg-gray-100 hover:bg-gray-200'}`
-              }
-            >
-              신청관리
-            </NavLink>
-            <NavLink
-              to="/admin/dashboard/messages"
-              className={({ isActive }) =>
-                `px-4 py-2 rounded-lg ${isActive ? 'bg-teal-600 text-white' : 'bg-gray-100 hover:bg-gray-200'}`
-              }
-            >
-              쪽지관리
+              달란트 상점관리
             </NavLink>
           </nav>
         </div>
-      </div>
-      
-      <div className="max-w-7xl mx-auto px-4 mb-4 grid gap-4 md:grid-cols-2">
-        <div
-          onClick={() => window.open('/shop/login', '_blank')}
-          className="bg-gradient-to-r from-amber-400 to-amber-500 rounded-xl p-4 cursor-pointer hover:from-amber-500 hover:to-amber-600 transition shadow-md"
-        >
-          <div className="flex items-center justify-between text-white">
-            <div>
-              <h3 className="text-lg font-bold">🪙 은총쇼핑몰 미리보기</h3>
-              <p className="text-amber-100 text-sm mt-1">학생이 보는 쇼핑몰 화면을 새 탭에서 확인합니다</p>
-            </div>
-            <span className="text-2xl">→</span>
-          </div>
-        </div>
-        <ShopStatusControl />
       </div>
 
       <div className="max-w-7xl mx-auto">
@@ -162,9 +131,16 @@ export default function AdminDashboard() {
           <Route path="department-attendance" element={<DepartmentAttendanceCheck />} />
           <Route path="students" element={<StudentManagement />} />
           <Route path="statistics" element={<Statistics />} />
-          <Route path="shop-products" element={<AdminShopProducts />} />
-          <Route path="shop-orders" element={<AdminShopOrders />} />
-          <Route path="messages" element={<AdminMessages />} />
+          <Route path="shop" element={<AdminShopLayout />}>
+            <Route index element={<Navigate to="products" replace />} />
+            <Route path="products" element={<AdminShopProducts />} />
+            <Route path="orders" element={<AdminShopOrders />} />
+            <Route path="messages" element={<AdminMessages />} />
+            <Route path="stats" element={<AdminShopStats />} />
+          </Route>
+          <Route path="shop-products" element={<Navigate to="/admin/dashboard/shop/products" replace />} />
+          <Route path="shop-orders" element={<Navigate to="/admin/dashboard/shop/orders" replace />} />
+          <Route path="messages" element={<Navigate to="/admin/dashboard/shop/messages" replace />} />
         </Routes>
       </div>
     </div>
