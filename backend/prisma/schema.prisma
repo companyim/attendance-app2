@@ -192,7 +192,8 @@ model OrderItem {
   @@map("order_items")
 }
 
-// 관리자가 학생에게 보내는 쪽지
+// 관리자와 학생이 주고받는 쪽지
+// direction: admin_to_student(관리자→학생) | student_to_admin(학생→관리자)
 model Message {
   id        String    @id @default(uuid())
   studentId String    @map("student_id")
@@ -201,11 +202,13 @@ model Message {
   isRead    Boolean   @default(false) @map("is_read")
   readAt    DateTime? @map("read_at")
   createdAt DateTime  @default(now()) @map("created_at")
+  direction String    @default("admin_to_student") @map("direction")
 
   student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@index([studentId], name: "messages_student_id_idx")
   @@index([isRead], name: "messages_is_read_idx")
   @@index([createdAt(sort: Desc)], name: "messages_created_at_idx")
+  @@index([direction], name: "messages_direction_idx")
   @@map("messages")
 }
