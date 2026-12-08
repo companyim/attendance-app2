@@ -35,9 +35,10 @@ assert.equal(pendingOrderChargeAction('cancelled', false), 'skip-not-pending');
 
 assert.equal(shouldRefundOrderTalent('pending', true), true);
 assert.equal(shouldRefundOrderTalent('pending', false), false);
-assert.equal(shouldRefundOrderTalent('approved', false), true);
-assert.equal(shouldRefundOrderTalent('approved', true), true);
+assert.equal(shouldRefundOrderTalent('approved', false), false);
+assert.equal(shouldRefundOrderTalent('approved', true), false);
 assert.equal(shouldRefundOrderTalent('rejected', false), false);
+assert.equal(shouldRefundOrderTalent('rejected', true), true);
 
 assert.equal(talentRefundAmount(false, 12), 0);
 assert.equal(talentRefundAmount(true, 12), 12);
