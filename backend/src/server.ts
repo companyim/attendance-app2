@@ -8,6 +8,7 @@ import { migrateAttendanceScope } from './scripts/migrateAttendanceScope';
 import { restoreDepartmentOverlap, OverlapRestoreSummary } from './scripts/restoreDepartmentOverlap';
 import { ensureMagicCollectionGallery } from './scripts/ensureMagicGallery';
 import { chargePendingOrderTalent, ShopTalentChargeSummary } from './scripts/chargePendingOrderTalent';
+import { recategorizeProductsByTalentPrice, TalentRecategorizeSummary } from './scripts/recategorizeProductsByTalent';
 import { getAdminPasswordFromEnv, syncAdminPasswordHash } from './utils/adminPassword';
 import { errorHandler } from './middleware/error.middleware';
 import authRoutes from './routes/auth.routes';
@@ -74,14 +75,16 @@ let overlapRestoreSummary: Pick<
 > | null = null;
 
 let shopTalentChargeSummary: ShopTalentChargeSummary | null = null;
+let talentCategorySummary: TalentRecategorizeSummary | null = null;
 
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
-    version: 'shop-apply-charge-2026-12-08',
+    version: 'shop-talent-categories-2026-12-08',
     timestamp: new Date().toISOString(),
     overlapRestore: overlapRestoreSummary,
     shopTalentCharge: shopTalentChargeSummary,
+    talentCategories: talentCategorySummary,
   });
 });
 
@@ -131,6 +134,12 @@ async function startServer() {
   }
 
   await ensureMagicCollectionGallery();
+
+  try {
+    talentCategorySummary = await recategorizeProductsByTalentPrice();
+  } catch (error: any) {
+    console.error('[ShopCategories] 시작 시 재분류 실패:', error.message);
+  }
 
   try {
     shopTalentChargeSummary = await chargePendingOrderTalent();
