@@ -1,11 +1,17 @@
 import { Router } from 'express';
 import * as shopController from '../controllers/shop.controller';
+import * as noticesController from '../controllers/notices.controller';
 import { requireAdmin } from '../middleware/auth.middleware';
 import { requireStudent } from '../middleware/studentAuth.middleware';
 
 const router = Router();
 
 router.get('/status', shopController.getShopStatus);
+router.get('/notices', noticesController.getPublishedNotices);
+router.get('/notices/admin', requireAdmin, noticesController.getAdminNotices);
+router.post('/notices', requireAdmin, noticesController.createNotice);
+router.put('/notices/:id', requireAdmin, noticesController.updateNotice);
+router.delete('/notices/:id', requireAdmin, noticesController.deleteNotice);
 
 router.get('/products', shopController.getProducts);
 router.get('/products/categories', shopController.getCategories);

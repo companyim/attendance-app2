@@ -212,3 +212,17 @@ model Message {
   @@index([direction], name: "messages_direction_idx")
   @@map("messages")
 }
+
+// 쇼핑몰 로그인 화면 공지
+model ShopNotice {
+  id          String   @id @default(uuid())
+  title       String
+  body        String
+  isPublished Boolean  @default(true) @map("is_published")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([isPublished], name: "shop_notices_is_published_idx")
+  @@index([createdAt(sort: Desc)], name: "shop_notices_created_at_idx")
+  @@map("shop_notices")
+}
