@@ -18,6 +18,7 @@ import statisticsRoutes from './routes/statistics.routes';
 import studentAuthRoutes from './routes/studentAuth.routes';
 import shopRoutes from './routes/shop.routes';
 import uploadRoutes from './routes/upload.routes';
+import messageRoutes from './routes/messages.routes';
 
 dotenv.config();
 
@@ -90,6 +91,7 @@ app.use('/api/statistics', statisticsRoutes);
 app.use('/api/student-auth', studentAuthRoutes);
 app.use('/api/shop', shopRoutes);
 app.use('/api/upload', uploadRoutes);
+app.use('/api/messages', messageRoutes);
 
 // 에러 핸들링
 app.use(errorHandler);

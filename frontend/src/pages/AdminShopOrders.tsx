@@ -15,6 +15,8 @@ interface Order {
   totalTalent: number;
   studentMemo: string | null;
   adminMemo: string | null;
+  cancelledBy: string | null;
+  cancelledAt: string | null;
   createdAt: string;
   student: { name: string; baptismName: string | null; grade: string; talent: number };
   items: OrderItem[];
@@ -25,18 +27,26 @@ const STATUS_FILTER = [
   { value: 'pending', label: '대기중' },
   { value: 'approved', label: '승인' },
   { value: 'rejected', label: '거절' },
+  { value: 'cancelled', label: '취소됨' },
 ];
 
 const STATUS_STYLE: Record<string, string> = {
   pending: 'bg-yellow-100 text-yellow-700',
   approved: 'bg-green-100 text-green-700',
   rejected: 'bg-red-100 text-red-700',
+  cancelled: 'bg-gray-100 text-gray-600',
 };
 
 const STATUS_LABEL: Record<string, string> = {
   pending: '대기중',
   approved: '승인',
   rejected: '거절',
+  cancelled: '취소',
+};
+
+const CANCELLED_BY_LABEL: Record<string, string> = {
+  student: '학생 취소',
+  admin: '관리자 취소',
 };
 
 export default function AdminShopOrders() {
@@ -81,6 +91,24 @@ export default function AdminShopOrders() {
       fetchOrders();
     } catch (err: any) {
       alert(err.response?.data?.error || '거절 처리에 실패했습니다.');
+    } finally {
+      setProcessing(null);
+    }
+  };
+
+  const handleCancel = async (order: Order) => {
+    const refundHint = order.status === 'approved'
+      ? `\n승인된 신청이라 ${order.totalTalent} 달란트가 환불됩니다.`
+      : '';
+    if (!confirm(`${order.student.name} 학생의 신청을 취소할까요?${refundHint}`)) return;
+    const memo = prompt('취소 메모를 입력하세요 (선택)') || undefined;
+    setProcessing(order.id);
+    try {
+      const res = await api.put(`/shop/orders/${order.id}/cancel-admin`, { adminMemo: memo });
+      alert(res.data.message || '신청이 취소되었습니다.');
+      fetchOrders();
+    } catch (err: any) {
+      alert(err.response?.data?.error || '취소 처리에 실패했습니다.');
     } finally {
       setProcessing(null);
     }
@@ -175,15 +203,25 @@ export default function AdminShopOrders() {
 
               <div className="flex items-center justify-between pt-3 border-t">
                 <span className="font-bold text-amber-600">합계 {order.totalTalent}🪙</span>
-                {order.status === 'pending' && (
-                  <div className="flex gap-2">
-                    <Button onClick={() => handleApprove(order.id)} isLoading={processing === order.id} disabled={order.student.talent < order.totalTalent}>
-                      {order.student.talent < order.totalTalent ? '달란트 부족' : '승인'}
+                <div className="flex gap-2">
+                  {order.status === 'pending' && (
+                    <>
+                      <Button onClick={() => handleApprove(order.id)} isLoading={processing === order.id} disabled={order.student.talent < order.totalTalent}>
+                        {order.student.talent < order.totalTalent ? '달란트 부족' : '승인'}
+                      </Button>
+                      <Button variant="danger" onClick={() => handleReject(order.id)} isLoading={processing === order.id}>거절</Button>
+                    </>
+                  )}
+                  {(order.status === 'pending' || order.status === 'approved') && (
+                    <Button variant="secondary" onClick={() => handleCancel(order)} isLoading={processing === order.id}>
+                      {order.status === 'approved' ? '취소(환불)' : '신청 취소'}
                     </Button>
-                    <Button variant="danger" onClick={() => handleReject(order.id)} isLoading={processing === order.id}>거절</Button>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
+              {order.status === 'cancelled' && order.cancelledBy && (
+                <p className="mt-2 text-xs text-gray-500">{CANCELLED_BY_LABEL[order.cancelledBy] || '취소됨'}</p>
+              )}
 
               {order.studentMemo && (
                 <p className="mt-2 text-xs text-amber-800 bg-amber-50 border border-amber-100 p-2 rounded whitespace-pre-wrap">

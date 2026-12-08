@@ -8,6 +8,7 @@ import StudentManagement from './StudentManagement';
 import Statistics from './Statistics';
 import AdminShopProducts from './AdminShopProducts';
 import AdminShopOrders from './AdminShopOrders';
+import AdminMessages from './AdminMessages';
 import ShopStatusControl from '../components/shop/ShopStatusControl';
 import Button from '../components/common/Button';
 
@@ -68,7 +69,7 @@ export default function AdminDashboard() {
             </Button>
             </div>
           </div>
-          <nav className="flex gap-4 border-t pt-3">
+          <nav className="flex flex-wrap gap-2 border-t pt-3">
             <NavLink
               to="/admin/dashboard"
               end
@@ -126,6 +127,14 @@ export default function AdminDashboard() {
             >
               신청관리
             </NavLink>
+            <NavLink
+              to="/admin/dashboard/messages"
+              className={({ isActive }) =>
+                `px-4 py-2 rounded-lg ${isActive ? 'bg-teal-600 text-white' : 'bg-gray-100 hover:bg-gray-200'}`
+              }
+            >
+              쪽지관리
+            </NavLink>
           </nav>
         </div>
       </div>
@@ -155,6 +164,7 @@ export default function AdminDashboard() {
           <Route path="statistics" element={<Statistics />} />
           <Route path="shop-products" element={<AdminShopProducts />} />
           <Route path="shop-orders" element={<AdminShopOrders />} />
+          <Route path="messages" element={<AdminMessages />} />
         </Routes>
       </div>
     </div>

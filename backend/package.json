@@ -11,6 +11,8 @@
     "seed:departments": "tsx src/scripts/seedDepartments.ts",
     "test:attendance-scope": "tsx src/utils/attendanceScope.test.ts",
     "test:overlap-restore": "tsx src/utils/overlapRestore.test.ts",
+    "test:order-cancel": "tsx src/utils/orderCancel.test.ts",
+    "test:message-payload": "tsx src/utils/messagePayload.test.ts",
     "test:statistics-helpers": "tsx src/utils/statisticsHelpers.test.ts",
     "test:admin-password": "tsx src/utils/adminPassword.test.ts"
   },
