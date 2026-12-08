@@ -162,6 +162,29 @@ async function migrateShopTalentChargeColumns(client) {
   console.log('[PreBuild] shop talent charge columns ready');
 }
 
+/**
+ * 학생→관리자 쪽지 구분 컬럼. 기존 행은 admin_to_student 로 두고 추가만 한다.
+ */
+async function migrateMessageDirection(client) {
+  const { rows } = await client.query(`
+    SELECT table_name FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'messages'
+  `);
+  if (rows.length === 0) {
+    console.log('[PreBuild] messages table missing - skip direction column');
+    return;
+  }
+
+  await client.query(`
+    ALTER TABLE "messages"
+    ADD COLUMN IF NOT EXISTS "direction" TEXT NOT NULL DEFAULT 'admin_to_student'
+  `);
+  await client.query(`
+    CREATE INDEX IF NOT EXISTS "messages_direction_idx" ON "messages"("direction")
+  `);
+  console.log('[PreBuild] messages.direction column ready');
+}
+
 async function migrate() {
   const url = process.env.DATABASE_URL;
   if (!url || url.startsWith('file:')) {
@@ -176,6 +199,7 @@ async function migrate() {
     await migrateDepartmentJoin(client);
     await migrateAttendanceScope(client);
     await migrateShopTalentChargeColumns(client);
+    await migrateMessageDirection(client);
   } catch (err) {
     console.error('[PreBuild] Migration error:', err.message);
     process.exitCode = 1;

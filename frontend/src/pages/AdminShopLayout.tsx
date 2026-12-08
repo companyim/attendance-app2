@@ -1,10 +1,25 @@
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
+import api from '../services/api';
 import ShopStatusControl from '../components/shop/ShopStatusControl';
 
 const subNavClass = ({ isActive }: { isActive: boolean }) =>
   `px-4 py-2 rounded-lg ${isActive ? 'bg-amber-600 text-white' : 'bg-gray-100 hover:bg-gray-200'}`;
 
 export default function AdminShopLayout() {
+  const [inboxUnread, setInboxUnread] = useState(0);
+
+  useEffect(() => {
+    const load = () => {
+      api.get('/messages?direction=student_to_admin&isRead=false')
+        .then((res) => setInboxUnread(res.data.unreadCount || 0))
+        .catch(() => setInboxUnread(0));
+    };
+    load();
+    window.addEventListener('admin-messages-changed', load);
+    return () => window.removeEventListener('admin-messages-changed', load);
+  }, []);
+
   return (
     <div>
       <div className="px-4 mb-4 grid gap-4 md:grid-cols-2">
@@ -32,6 +47,9 @@ export default function AdminShopLayout() {
         </NavLink>
         <NavLink to="/admin/dashboard/shop/messages" className={subNavClass}>
           쪽지관리
+          {inboxUnread > 0 && (
+            <span className="ml-2 bg-red-500 text-white text-xs px-2 py-0.5 rounded-full">{inboxUnread}</span>
+          )}
         </NavLink>
         <NavLink to="/admin/dashboard/shop/stats" className={subNavClass}>
           달란트 통계
