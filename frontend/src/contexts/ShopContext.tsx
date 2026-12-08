@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import shopApi from '../services/shopApi';
+import { clearStudentAuth, getAuthItem, setAuthItem } from '../utils/authStorage';
 
 interface StudentInfo {
   id: string;
@@ -44,11 +45,11 @@ const ShopContext = createContext<ShopContextType | null>(null);
 
 export function ShopProvider({ children }: { children: ReactNode }) {
   const [student, setStudent] = useState<StudentInfo | null>(() => {
-    const saved = localStorage.getItem('studentInfo');
+    const saved = getAuthItem('studentInfo');
     return saved ? JSON.parse(saved) : null;
   });
   const [cart, setCart] = useState<CartItem[]>(() => {
-    const saved = localStorage.getItem('shopCart');
+    const saved = getAuthItem('shopCart');
     return saved ? JSON.parse(saved) : [];
   });
 
@@ -56,7 +57,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [shopStatusLoaded, setShopStatusLoaded] = useState(false);
 
   useEffect(() => {
-    localStorage.setItem('shopCart', JSON.stringify(cart));
+    setAuthItem('shopCart', JSON.stringify(cart));
   }, [cart]);
 
   const refreshShopStatus = useCallback(async () => {
@@ -74,15 +75,13 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   const login = async (name: string, grade: string) => {
     const res = await shopApi.post('/student-auth/login', { name, grade });
-    localStorage.setItem('studentToken', res.data.token);
-    localStorage.setItem('studentInfo', JSON.stringify(res.data.student));
+    setAuthItem('studentToken', res.data.token);
+    setAuthItem('studentInfo', JSON.stringify(res.data.student));
     setStudent(res.data.student);
   };
 
   const logout = () => {
-    localStorage.removeItem('studentToken');
-    localStorage.removeItem('studentInfo');
-    localStorage.removeItem('shopCart');
+    clearStudentAuth();
     setStudent(null);
     setCart([]);
   };
@@ -90,7 +89,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const refreshStudent = async () => {
     try {
       const res = await shopApi.get('/student-auth/me');
-      localStorage.setItem('studentInfo', JSON.stringify(res.data));
+      setAuthItem('studentInfo', JSON.stringify(res.data));
       setStudent(res.data);
     } catch { /* ignore */ }
   };

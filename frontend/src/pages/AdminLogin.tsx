@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
+import { setAuthItem } from '../utils/authStorage';
 import Button from '../components/common/Button';
 
 export default function AdminLogin() {
@@ -20,7 +21,7 @@ export default function AdminLogin() {
       if (response.data.success) {
         // 토큰 저장
         if (response.data.token) {
-          localStorage.setItem('adminToken', response.data.token);
+          setAuthItem('adminToken', response.data.token);
         }
         
         // 관리자 대시보드로 이동
