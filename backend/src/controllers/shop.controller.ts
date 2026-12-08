@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import ExcelJS from 'exceljs';
 import prisma from '../config/database';
+import { categoryFromTalentPrice, shopFilterCategories } from '../utils/shopCategories';
 import {
   canCancelOrder,
   cancelActorLabel,
@@ -147,7 +148,9 @@ export async function getCategories(req: Request, res: Response) {
       distinct: ['category'],
     });
 
-    return res.json({ categories: products.map(p => p.category) });
+    return res.json({
+      categories: shopFilterCategories(products.map(p => p.category)),
+    });
   } catch (error) {
     return res.status(500).json({ error: '카테고리 조회 중 오류가 발생했습니다.' });
   }
@@ -157,20 +160,21 @@ export async function getCategories(req: Request, res: Response) {
 
 export async function createProduct(req: Request, res: Response) {
   try {
-    const { name, description, imageUrl, imageUrls, talentPrice, category, stock } = req.body;
+    const { name, description, imageUrl, imageUrls, talentPrice, stock } = req.body;
 
     if (!name || talentPrice === undefined) {
       return res.status(400).json({ error: '상품명과 달란트 가격은 필수입니다.' });
     }
 
+    const price = parseInt(talentPrice, 10);
     const product = await prisma.product.create({
       data: {
         name,
         description: description || null,
         imageUrl: imageUrl || null,
         imageUrls: parseImageUrls(imageUrls) ?? [],
-        talentPrice: parseInt(talentPrice, 10),
-        category: category || '기타',
+        talentPrice: price,
+        category: categoryFromTalentPrice(price),
         stock: parseInt(stock, 10) || 0,
       },
     });
@@ -185,8 +189,15 @@ export async function createProduct(req: Request, res: Response) {
 export async function updateProduct(req: Request, res: Response) {
   try {
     const { id } = req.params;
-    const { name, description, imageUrl, imageUrls, talentPrice, category, stock, isActive } = req.body;
+    const { name, description, imageUrl, imageUrls, talentPrice, stock, isActive } = req.body;
     const parsedImageUrls = parseImageUrls(imageUrls);
+
+    const existing = await prisma.product.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ error: '상품을 찾을 수 없습니다.' });
+    }
+
+    const nextPrice = talentPrice !== undefined ? parseInt(talentPrice, 10) : existing.talentPrice;
 
     const product = await prisma.product.update({
       where: { id },
@@ -195,8 +206,8 @@ export async function updateProduct(req: Request, res: Response) {
         ...(description !== undefined && { description: description || null }),
         ...(imageUrl !== undefined && { imageUrl: imageUrl || null }),
         ...(parsedImageUrls !== undefined && { imageUrls: parsedImageUrls }),
-        ...(talentPrice !== undefined && { talentPrice: parseInt(talentPrice, 10) }),
-        ...(category !== undefined && { category }),
+        ...(talentPrice !== undefined && { talentPrice: nextPrice }),
+        category: categoryFromTalentPrice(nextPrice),
         ...(stock !== undefined && { stock: parseInt(stock, 10) }),
         ...(isActive !== undefined && { isActive }),
       },

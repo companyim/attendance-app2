@@ -4,6 +4,14 @@ import Modal from '../components/common/Modal';
 import Button from '../components/common/Button';
 import ZoomableImage from '../components/shop/ZoomableImage';
 import { gallerySrcs } from '../utils/productImages';
+import {
+  TALENT_CATEGORIES,
+  DEFAULT_TALENT_CATEGORY,
+  categoryFromTalentPrice,
+  compareCategories,
+  isTalentCategory,
+  shopFilterCategories,
+} from '../utils/shopCategories';
 
 interface Product {
   id: string;
@@ -16,8 +24,6 @@ interface Product {
   stock: number;
   isActive: boolean;
 }
-
-const DEFAULT_CATEGORIES = ['문구', '간식', '장난감', '쿠폰', '기타'];
 
 const SORT_OPTIONS = [
   { value: 'category', label: '카테고리순' },
@@ -35,7 +41,7 @@ function sortProducts(list: Product[], sortBy: SortKey): Product[] {
     case 'category':
       sorted.sort(
         (a, b) =>
-          a.category.localeCompare(b.category, 'ko') || a.name.localeCompare(b.name, 'ko')
+          compareCategories(a.category, b.category) || a.name.localeCompare(b.name, 'ko')
       );
       break;
     case 'priceAsc':
@@ -66,7 +72,7 @@ export default function AdminShopProducts() {
     imageUrl: '',
     imageUrls: [] as string[],
     talentPrice: '',
-    category: '기타',
+    category: DEFAULT_TALENT_CATEGORY,
     stock: '',
   });
   const [saving, setSaving] = useState(false);
@@ -98,12 +104,12 @@ export default function AdminShopProducts() {
         imageUrl: product.imageUrl || '',
         imageUrls: Array.isArray(product.imageUrls) ? product.imageUrls : [],
         talentPrice: String(product.talentPrice),
-        category: product.category,
+        category: categoryFromTalentPrice(product.talentPrice),
         stock: String(product.stock),
       });
     } else {
       setEditing(null);
-      setForm({ name: '', description: '', imageUrl: '', imageUrls: [], talentPrice: '', category: '기타', stock: '' });
+      setForm({ name: '', description: '', imageUrl: '', imageUrls: [], talentPrice: '', category: DEFAULT_TALENT_CATEGORY, stock: '' });
     }
     setError('');
     setIsModalOpen(true);
@@ -218,9 +224,7 @@ export default function AdminShopProducts() {
     }
   };
 
-  const categories = Array.from(new Set(products.map(p => p.category))).sort((a, b) =>
-    a.localeCompare(b, 'ko')
-  );
+  const categories = shopFilterCategories(products.map(p => p.category));
   const visible = sortProducts(
     categoryFilter ? products.filter(p => p.category === categoryFilter) : products,
     sortBy
@@ -396,7 +400,22 @@ export default function AdminShopProducts() {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block mb-1 font-medium">달란트 가격 *</label>
-              <input type="number" value={form.talentPrice} onChange={e => setForm({ ...form, talentPrice: e.target.value })} className="w-full p-2 border rounded-lg" min="1" required />
+              <input
+                type="number"
+                value={form.talentPrice}
+                onChange={e => {
+                  const talentPrice = e.target.value;
+                  const parsed = parseInt(talentPrice, 10);
+                  setForm({
+                    ...form,
+                    talentPrice,
+                    category: Number.isFinite(parsed) ? categoryFromTalentPrice(parsed) : DEFAULT_TALENT_CATEGORY,
+                  });
+                }}
+                className="w-full p-2 border rounded-lg"
+                min="1"
+                required
+              />
             </div>
             <div>
               <label className="block mb-1 font-medium">재고 (0=무제한)</label>
@@ -405,9 +424,17 @@ export default function AdminShopProducts() {
           </div>
           <div>
             <label className="block mb-1 font-medium">카테고리</label>
-            <select value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} className="w-full p-2 border rounded-lg">
-              {DEFAULT_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+            <select
+              value={form.category}
+              onChange={e => setForm({ ...form, category: e.target.value as typeof form.category })}
+              className="w-full p-2 border rounded-lg"
+            >
+              {!isTalentCategory(form.category) && (
+                <option value={form.category}>{form.category}</option>
+              )}
+              {TALENT_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
+            <p className="text-xs text-gray-400 mt-1">달란트 가격 구간에 따라 자동으로 정해집니다.</p>
           </div>
           {error && <div className="text-red-600 text-sm">{error}</div>}
           <div className="flex gap-2 justify-end">

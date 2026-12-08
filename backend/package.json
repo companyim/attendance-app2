@@ -13,6 +13,7 @@
     "test:overlap-restore": "tsx src/utils/overlapRestore.test.ts",
     "test:order-cancel": "tsx src/utils/orderCancel.test.ts",
     "test:shop-talent": "tsx src/utils/shopTalent.test.ts",
+    "test:shop-categories": "tsx src/utils/shopCategories.test.ts",
     "test:message-payload": "tsx src/utils/messagePayload.test.ts",
     "test:shop-notice-payload": "tsx src/utils/shopNoticePayload.test.ts",
     "test:statistics-helpers": "tsx src/utils/statisticsHelpers.test.ts",

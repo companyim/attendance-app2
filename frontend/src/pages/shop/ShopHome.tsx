@@ -3,6 +3,7 @@ import shopApi from '../../services/shopApi';
 import { useShop } from '../../contexts/ShopContext';
 import ZoomableImage from '../../components/shop/ZoomableImage';
 import { gallerySrcs } from '../../utils/productImages';
+import { compareCategories, shopFilterCategories } from '../../utils/shopCategories';
 
 interface Product {
   id: string;
@@ -31,7 +32,7 @@ function sortProducts(list: Product[], sortBy: SortKey): Product[] {
     case 'category':
       sorted.sort(
         (a, b) =>
-          a.category.localeCompare(b.category, 'ko') || a.name.localeCompare(b.name, 'ko')
+          compareCategories(a.category, b.category) || a.name.localeCompare(b.name, 'ko')
       );
       break;
     case 'priceAsc':
@@ -79,7 +80,7 @@ export default function ShopHome() {
           shopApi.get('/shop/products/categories'),
         ]);
         setProducts(prodRes.data.products);
-        setCategories(catRes.data.categories);
+        setCategories(shopFilterCategories(catRes.data.categories || []));
       } catch (error) {
         console.error('상품 로드 실패:', error);
       } finally {
@@ -168,9 +169,9 @@ export default function ShopHome() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 mb-6">
+      <div className="mb-6 space-y-3">
         {categories.length > 1 && (
-          <div className="flex gap-2 overflow-x-auto pb-2 flex-1 min-w-0">
+          <div className="flex flex-wrap gap-2">
             <button
               onClick={() => setSelectedCategory('')}
               className={`px-4 py-2 rounded-full text-sm whitespace-nowrap transition ${
@@ -193,16 +194,18 @@ export default function ShopHome() {
           </div>
         )}
 
-        <select
-          value={sortBy}
-          onChange={e => setSortBy(e.target.value as SortKey)}
-          className="ml-auto px-3 py-2 rounded-full border bg-white text-sm text-gray-600"
-          aria-label="정렬 기준"
-        >
-          {SORT_OPTIONS.map(opt => (
-            <option key={opt.value} value={opt.value}>{opt.label}</option>
-          ))}
-        </select>
+        <div className="flex justify-end">
+          <select
+            value={sortBy}
+            onChange={e => setSortBy(e.target.value as SortKey)}
+            className="px-3 py-2 rounded-full border bg-white text-sm text-gray-600"
+            aria-label="정렬 기준"
+          >
+            {SORT_OPTIONS.map(opt => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {visible.length === 0 ? (
