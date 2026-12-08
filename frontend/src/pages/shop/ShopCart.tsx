@@ -41,7 +41,7 @@ export default function ShopCart() {
       <div className="text-center py-12">
         <div className="text-5xl mb-4">✅</div>
         <h2 className="text-xl font-bold text-gray-800 mb-2">신청 완료!</h2>
-        <p className="text-gray-500 mb-6">관리자 승인 후 달란트가 차감됩니다.</p>
+        <p className="text-gray-500 mb-6">신청과 함께 달란트가 차감되었습니다. 거절되거나 취소하면 환불됩니다.</p>
         <div className="flex gap-3 justify-center">
           <button onClick={() => navigate('/shop/orders')} className="px-6 py-2 bg-amber-500 text-white rounded-lg hover:bg-amber-600 transition">신청내역 보기</button>
           <button onClick={() => navigate('/shop')} className="px-6 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition">계속 쇼핑</button>
@@ -127,6 +127,7 @@ export default function ShopCart() {
           <span className={student && insufficientTalent ? 'text-red-500 font-medium' : 'text-gray-700'}>{student?.talent || 0}🪙</span>
         </div>
         {insufficientTalent && <p className="text-red-500 text-xs mt-2">달란트가 부족합니다. ({cartTotal - (student?.talent || 0)}개 부족)</p>}
+        <p className="text-xs text-gray-400 mt-2">신청 즉시 달란트가 차감됩니다. 거절되거나 취소하면 환불됩니다.</p>
       </div>
 
       {!shopStatus.isOpen && (

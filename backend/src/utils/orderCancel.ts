@@ -6,7 +6,11 @@ export function canCancelOrder(status: string): boolean {
   return status === 'pending' || status === 'approved';
 }
 
-export function cancelRefundsTalent(status: string): boolean {
+export function cancelRefundsTalent(talentDeducted: boolean): boolean {
+  return talentDeducted;
+}
+
+export function cancelRestoresStock(status: string): boolean {
   return status === 'approved';
 }
 
@@ -19,8 +23,8 @@ export function cancelBlockedReason(status: string): string {
   return '취소할 수 없는 신청입니다.';
 }
 
-export function talentRefundAmount(status: string, totalTalent: number): number {
-  if (!cancelRefundsTalent(status)) return 0;
+export function talentRefundAmount(talentDeducted: boolean, totalTalent: number): number {
+  if (!cancelRefundsTalent(talentDeducted)) return 0;
   return Math.max(0, totalTalent);
 }
 

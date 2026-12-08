@@ -3,6 +3,7 @@ import {
   canCancelOrder,
   cancelBlockedReason,
   cancelRefundsTalent,
+  cancelRestoresStock,
   cancelActorLabel,
   talentRefundAmount,
 } from './orderCancel';
@@ -12,13 +13,15 @@ assert.equal(canCancelOrder('approved'), true);
 assert.equal(canCancelOrder('rejected'), false);
 assert.equal(canCancelOrder('cancelled'), false);
 
-assert.equal(cancelRefundsTalent('pending'), false);
-assert.equal(cancelRefundsTalent('approved'), true);
-assert.equal(cancelRefundsTalent('rejected'), false);
+assert.equal(cancelRefundsTalent(false), false);
+assert.equal(cancelRefundsTalent(true), true);
 
-assert.equal(talentRefundAmount('pending', 12), 0);
-assert.equal(talentRefundAmount('approved', 12), 12);
-assert.equal(talentRefundAmount('approved', -3), 0);
+assert.equal(cancelRestoresStock('pending'), false);
+assert.equal(cancelRestoresStock('approved'), true);
+
+assert.equal(talentRefundAmount(false, 12), 0);
+assert.equal(talentRefundAmount(true, 12), 12);
+assert.equal(talentRefundAmount(true, -3), 0);
 
 assert.equal(cancelBlockedReason('cancelled'), '이미 취소된 신청입니다.');
 assert.equal(cancelBlockedReason('rejected'), '거절된 신청은 취소할 수 없습니다.');

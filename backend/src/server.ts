@@ -7,6 +7,7 @@ import { migrateDepartmentRelation } from './scripts/migrateDepartments';
 import { migrateAttendanceScope } from './scripts/migrateAttendanceScope';
 import { restoreDepartmentOverlap, OverlapRestoreSummary } from './scripts/restoreDepartmentOverlap';
 import { ensureMagicCollectionGallery } from './scripts/ensureMagicGallery';
+import { chargePendingOrderTalent, ShopTalentChargeSummary } from './scripts/chargePendingOrderTalent';
 import { getAdminPasswordFromEnv, syncAdminPasswordHash } from './utils/adminPassword';
 import { errorHandler } from './middleware/error.middleware';
 import authRoutes from './routes/auth.routes';
@@ -72,12 +73,15 @@ let overlapRestoreSummary: Pick<
   | 'dates'
 > | null = null;
 
+let shopTalentChargeSummary: ShopTalentChargeSummary | null = null;
+
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
-    version: 'admin-password-env-2026-12-07',
+    version: 'shop-apply-charge-2026-12-08',
     timestamp: new Date().toISOString(),
     overlapRestore: overlapRestoreSummary,
+    shopTalentCharge: shopTalentChargeSummary,
   });
 });
 
@@ -127,6 +131,12 @@ async function startServer() {
   }
 
   await ensureMagicCollectionGallery();
+
+  try {
+    shopTalentChargeSummary = await chargePendingOrderTalent();
+  } catch (error: any) {
+    console.error('[ShopTalentCharge] 시작 시 대기 주문 차감 실패:', error.message);
+  }
 
   const adminPassword = getAdminPasswordFromEnv();
   if (adminPassword) {

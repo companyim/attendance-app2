@@ -15,6 +15,7 @@ interface Order {
   id: string;
   status: string;
   totalTalent: number;
+  talentDeducted?: boolean;
   studentMemo: string | null;
   adminMemo: string | null;
   cancelledBy: string | null;
@@ -55,8 +56,9 @@ export default function ShopOrders() {
   };
 
   const handleCancel = async (order: Order) => {
-    const refundHint = order.status === 'approved'
-      ? `\n승인된 신청이라 ${order.totalTalent} 달란트가 환불됩니다.`
+    const willRefund = order.talentDeducted !== false;
+    const refundHint = willRefund
+      ? `\n${order.totalTalent} 달란트가 환불됩니다.`
       : '';
     if (!confirm(`이 신청을 취소할까요?${refundHint}`)) return;
 
@@ -130,7 +132,7 @@ export default function ShopOrders() {
                   disabled={cancelling === order.id}
                   className="mt-3 w-full py-2 text-sm rounded-lg border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50"
                 >
-                  {cancelling === order.id ? '취소 중...' : order.status === 'approved' ? '취소하고 달란트 환불' : '신청 취소'}
+                  {cancelling === order.id ? '취소 중...' : order.talentDeducted !== false ? '취소하고 달란트 환불' : '신청 취소'}
                 </button>
               )}
               {order.status === 'cancelled' && (
