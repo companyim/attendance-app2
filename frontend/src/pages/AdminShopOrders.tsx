@@ -213,15 +213,16 @@ export default function AdminShopOrders() {
                         승인
                       </Button>
                       <Button variant="danger" onClick={() => handleReject(order.id)} isLoading={processing === order.id}>거절</Button>
+                      <Button variant="secondary" onClick={() => handleCancel(order)} isLoading={processing === order.id}>
+                        {order.talentDeducted !== false ? '취소(환불)' : '신청 취소'}
+                      </Button>
                     </>
-                  )}
-                  {(order.status === 'pending' || order.status === 'approved') && (
-                    <Button variant="secondary" onClick={() => handleCancel(order)} isLoading={processing === order.id}>
-                      {order.talentDeducted !== false ? '취소(환불)' : '신청 취소'}
-                    </Button>
                   )}
                 </div>
               </div>
+              {order.status === 'approved' && (
+                <p className="mt-2 text-xs text-gray-500">승인된 신청은 취소할 수 없습니다.</p>
+              )}
               {order.status === 'cancelled' && order.cancelledBy && (
                 <p className="mt-2 text-xs text-gray-500">{CANCELLED_BY_LABEL[order.cancelledBy] || '취소됨'}</p>
               )}

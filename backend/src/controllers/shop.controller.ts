@@ -5,7 +5,6 @@ import {
   canCancelOrder,
   cancelActorLabel,
   cancelBlockedReason,
-  cancelRestoresStock,
   type CancelActor,
 } from '../utils/orderCancel';
 import { chargeOrderTalent, orderItemNames, refundOrderTalent } from '../utils/shopOrderTalent';
@@ -615,15 +614,6 @@ async function cancelOrderByActor(
         ...(actor === 'admin' && memo ? { adminMemo: memo } : {}),
       },
     });
-
-    if (cancelRestoresStock(previousStatus)) {
-      for (const item of order.items) {
-        await tx.product.update({
-          where: { id: item.productId },
-          data: { stock: { increment: item.quantity } },
-        });
-      }
-    }
   });
 
   return {

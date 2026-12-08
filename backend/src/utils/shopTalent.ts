@@ -49,8 +49,8 @@ export function pendingOrderChargeAction(
 }
 
 export function shouldRefundOrderTalent(status: string, talentDeducted: boolean): boolean {
-  if (talentDeducted) return true;
-  return status === 'approved';
+  if (status === 'approved') return false;
+  return talentDeducted;
 }
 
 export function talentRefundAmount(talentDeducted: boolean, totalTalent: number): number {

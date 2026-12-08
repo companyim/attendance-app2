@@ -125,7 +125,7 @@ export default function ShopOrders() {
                 <span className="text-sm text-gray-500">합계</span>
                 <span className="font-bold text-amber-600">{order.totalTalent}🪙</span>
               </div>
-              {(order.status === 'pending' || order.status === 'approved') && (
+              {order.status === 'pending' && (
                 <button
                   type="button"
                   onClick={() => handleCancel(order)}
@@ -134,6 +134,9 @@ export default function ShopOrders() {
                 >
                   {cancelling === order.id ? '취소 중...' : order.talentDeducted !== false ? '취소하고 달란트 환불' : '신청 취소'}
                 </button>
+              )}
+              {order.status === 'approved' && (
+                <p className="mt-2 text-xs text-gray-500">승인된 신청은 취소할 수 없습니다.</p>
               )}
               {order.status === 'cancelled' && (
                 <p className="mt-2 text-xs text-gray-500">
