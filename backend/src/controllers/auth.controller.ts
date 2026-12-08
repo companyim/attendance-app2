@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
 import prisma from '../config/database';
+import { getAdminPasswordFromEnv, passwordsEqual } from '../utils/adminPassword';
 
 /**
  * 관리자 로그인
@@ -13,26 +14,18 @@ export async function adminLogin(req: Request, res: Response) {
       return res.status(400).json({ error: '비밀번호를 입력해주세요.' });
     }
 
-    // 관리자 인증 정보 조회
-    let adminAuth = await prisma.adminAuth.findFirst();
+    const envPassword = getAdminPasswordFromEnv();
+    let isValid = false;
 
-    // 초기 설정: 관리자 비밀번호가 없으면 기본 비밀번호로 생성
-    if (!adminAuth) {
-      const defaultPassword = '1004'; // 기본 비밀번호 1004
-      console.log('새 관리자 계정 생성, 기본 비밀번호:', defaultPassword);
-      const hashedPassword = await bcrypt.hash(defaultPassword, 10);
-      
-      adminAuth = await prisma.adminAuth.create({
-        data: {
-          passwordHash: hashedPassword,
-        },
-      });
+    if (envPassword) {
+      isValid = passwordsEqual(password, envPassword);
+    } else {
+      const adminAuth = await prisma.adminAuth.findFirst();
+      if (!adminAuth) {
+        return res.status(500).json({ error: '관리자 비밀번호가 설정되지 않았습니다.' });
+      }
+      isValid = await bcrypt.compare(password, adminAuth.passwordHash);
     }
-    
-    console.log('입력된 비밀번호:', password);
-
-    // 비밀번호 확인
-    const isValid = await bcrypt.compare(password, adminAuth.passwordHash);
 
     if (!isValid) {
       return res.status(401).json({ error: '비밀번호가 올바르지 않습니다.' });

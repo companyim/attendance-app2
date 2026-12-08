@@ -2,11 +2,12 @@ import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
-import { connectDatabase, disconnectDatabase } from './config/database';
+import prisma, { connectDatabase, disconnectDatabase } from './config/database';
 import { migrateDepartmentRelation } from './scripts/migrateDepartments';
 import { migrateAttendanceScope } from './scripts/migrateAttendanceScope';
 import { restoreDepartmentOverlap, OverlapRestoreSummary } from './scripts/restoreDepartmentOverlap';
 import { ensureMagicCollectionGallery } from './scripts/ensureMagicGallery';
+import { getAdminPasswordFromEnv, syncAdminPasswordHash } from './utils/adminPassword';
 import { errorHandler } from './middleware/error.middleware';
 import authRoutes from './routes/auth.routes';
 import departmentRoutes from './routes/departments.routes';
@@ -73,7 +74,7 @@ let overlapRestoreSummary: Pick<
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
-    version: 'gospel-quiz-restore-2026-12-06',
+    version: 'admin-password-env-2026-12-07',
     timestamp: new Date().toISOString(),
     overlapRestore: overlapRestoreSummary,
   });
@@ -124,6 +125,17 @@ async function startServer() {
   }
 
   await ensureMagicCollectionGallery();
+
+  const adminPassword = getAdminPasswordFromEnv();
+  if (adminPassword) {
+    try {
+      await syncAdminPasswordHash(prisma, adminPassword);
+    } catch (error: any) {
+      console.error('[AdminAuth] 비밀번호 해시 동기화 실패:', error.message);
+    }
+  } else {
+    console.warn('[AdminAuth] ADMIN_PASSWORD 환경변수가 없습니다.');
+  }
 
   // 0.0.0.0으로 바인딩하여 모든 네트워크 인터페이스에서 접근 가능하게 함
   app.listen(PORT, '0.0.0.0', () => {
