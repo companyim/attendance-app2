@@ -26,11 +26,13 @@ export function typeAttendanceSummary(totalCount: number, presentCount: number) 
   };
 }
 
-export function formatKst(date: Date, withTime = true): string {
+export function formatKst(date: Date, withTime = true, withSeconds = false): string {
   const kst = new Date(date.getTime() + 9 * 60 * 60 * 1000);
   const pad = (n: number) => String(n).padStart(2, '0');
   const day = `${kst.getUTCFullYear()}-${pad(kst.getUTCMonth() + 1)}-${pad(kst.getUTCDate())}`;
-  return withTime ? `${day} ${pad(kst.getUTCHours())}:${pad(kst.getUTCMinutes())}` : day;
+  if (!withTime) return day;
+  const hm = `${pad(kst.getUTCHours())}:${pad(kst.getUTCMinutes())}`;
+  return withSeconds ? `${day} ${hm}:${pad(kst.getUTCSeconds())}` : `${day} ${hm}`;
 }
 
 export function assignStudentNumber(grade: string, counters: Record<string, number>): string {
@@ -76,6 +78,7 @@ export type TalentUsedRow = {
   usedAmount: number;
   reason: string;
   remainingAfter: number;
+  sortAt: number;
 };
 
 export type TalentRemainingRow = {
@@ -87,6 +90,7 @@ export type TalentRemainingRow = {
   amount: number;
   reason: string;
   remainingAfter: number;
+  sortAt: number;
 };
 
 const TX_TYPE_LABEL: Record<string, string> = {
@@ -152,22 +156,25 @@ export function buildTalentExcelData(
       if (isUsedTransaction(tx)) usedTalent += Math.abs(tx.amount);
 
       const meta = { studentNumber, name: student.name, grade: student.grade };
+      const sortAt = tx.createdAt.getTime();
       remainingRows.push({
-        date: formatKst(tx.createdAt),
+        date: formatKst(tx.createdAt, true, true),
         ...meta,
         typeLabel: TX_TYPE_LABEL[tx.type] || tx.type,
         amount: tx.amount,
         reason: tx.reason,
         remainingAfter: running,
+        sortAt,
       });
 
       if (isUsedTransaction(tx)) {
         usedRows.push({
-          date: formatKst(tx.createdAt),
+          date: formatKst(tx.createdAt, true, true),
           ...meta,
           usedAmount: Math.abs(tx.amount),
           reason: tx.reason,
           remainingAfter: running,
+          sortAt,
         });
       }
     }
@@ -185,8 +192,12 @@ export function buildTalentExcelData(
     });
   }
 
-  usedRows.sort((a, b) => b.date.localeCompare(a.date) || a.studentNumber.localeCompare(b.studentNumber, 'ko'));
-  remainingRows.sort((a, b) => b.date.localeCompare(a.date) || a.studentNumber.localeCompare(b.studentNumber, 'ko'));
+  const newestFirst = (
+    a: { sortAt: number; studentNumber: string },
+    b: { sortAt: number; studentNumber: string },
+  ) => b.sortAt - a.sortAt || a.studentNumber.localeCompare(b.studentNumber, 'ko');
+  usedRows.sort(newestFirst);
+  remainingRows.sort(newestFirst);
 
   return { currentRows, usedRows, remainingRows };
 }
@@ -224,7 +235,7 @@ export async function buildTalentWorkbook(
 
   const usedSheet = workbook.addWorksheet('사용내역');
   usedSheet.columns = [
-    { header: '날짜', key: 'date', width: 18 },
+    { header: '날짜', key: 'date', width: 20 },
     { header: '번호', key: 'studentNumber', width: 10 },
     { header: '이름', key: 'name', width: 12 },
     { header: '학년', key: 'grade', width: 12 },
@@ -237,7 +248,7 @@ export async function buildTalentWorkbook(
 
   const remainingSheet = workbook.addWorksheet('남은달란트내역');
   remainingSheet.columns = [
-    { header: '날짜', key: 'date', width: 18 },
+    { header: '날짜', key: 'date', width: 20 },
     { header: '번호', key: 'studentNumber', width: 10 },
     { header: '이름', key: 'name', width: 12 },
     { header: '학년', key: 'grade', width: 12 },
