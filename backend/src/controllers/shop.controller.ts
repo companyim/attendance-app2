@@ -8,14 +8,12 @@ import {
   cancelBlockedReason,
   type CancelActor,
 } from '../utils/orderCancel';
-import { chargeOrderTalent, orderItemNames, refundOrderTalent } from '../utils/shopOrderTalent';
-
-const ORDER_STATUS_LABEL: Record<string, string> = {
-  pending: '대기중',
-  approved: '승인',
-  rejected: '거절',
-  cancelled: '취소',
-};
+import { ORDER_STATUS_LABEL, formatOrderItemLine, pendingTalentAmount } from '../utils/orderStatus';
+import {
+  applyOrderItemDecision,
+  applyPendingItemsDecision,
+  chargeOrderTalent,
+} from '../utils/shopOrderTalent';
 
 // 서버 시간대와 무관하게 한국 시간으로 표기한다
 function formatKst(date: Date, withTime = true) {
@@ -404,9 +402,9 @@ export async function exportOrdersExcel(req: Request, res: Response) {
       { header: '학년', key: 'grade', width: 10 },
       { header: '이름', key: 'name', width: 12 },
       { header: '세례명', key: 'baptismName', width: 12 },
-      { header: '신청 상품', key: 'items', width: 40 },
+      { header: '신청 상품', key: 'items', width: 48 },
       { header: '달란트', key: 'totalTalent', width: 10 },
-      { header: '상태', key: 'status', width: 10 },
+      { header: '상태', key: 'status', width: 12 },
       { header: '취소자', key: 'cancelledBy', width: 10 },
       { header: '취소일시', key: 'cancelledAt', width: 18 },
       { header: '요청사항', key: 'studentMemo', width: 32 },
@@ -420,7 +418,7 @@ export async function exportOrdersExcel(req: Request, res: Response) {
         grade: order.student.grade,
         name: order.student.name,
         baptismName: order.student.baptismName || '',
-        items: order.items.map(i => `${i.product.name} x${i.quantity}`).join(', '),
+        items: order.items.map((item) => formatOrderItemLine(item)).join(', '),
         totalTalent: order.totalTalent,
         status: ORDER_STATUS_LABEL[order.status] || order.status,
         cancelledBy: cancelActorLabel(order.cancelledBy),
@@ -443,14 +441,19 @@ export async function exportOrdersExcel(req: Request, res: Response) {
 
     const totalTalent = orders.reduce((sum, o) => sum + o.totalTalent, 0);
     const countBy = (value: string) => orders.filter(o => o.status === value).length;
+    const itemCountBy = (value: string) => orders.reduce(
+      (sum, order) => sum + order.items.filter((item) => item.status === value).length,
+      0,
+    );
 
     sheet.addRow({});
     sheet.addRow({
       no: '합계',
       createdAt: `총 ${orders.length}건`,
       grade: `대기중 ${countBy('pending')}`,
-      name: `승인 ${countBy('approved')}`,
+      name: `승인 ${countBy('approved')} / 부분 ${countBy('partial')}`,
       baptismName: `거절 ${countBy('rejected')} / 취소 ${countBy('cancelled')}`,
+      items: `항목 대기 ${itemCountBy('pending')} / 승인 ${itemCountBy('approved')} / 거절 ${itemCountBy('rejected')} / 취소 ${itemCountBy('cancelled')}`,
       totalTalent,
     }).font = { bold: true };
 
@@ -469,6 +472,16 @@ export async function exportOrdersExcel(req: Request, res: Response) {
   }
 }
 
+function decisionErrorResponse(error: any) {
+  if (error?.code === 'NOT_FOUND') {
+    return { status: 404, error: error.message };
+  }
+  if (error?.code === 'ALREADY_PROCESSED') {
+    return { status: 400, error: error.message };
+  }
+  return null;
+}
+
 export async function approveOrder(req: Request, res: Response) {
   try {
     const { id } = req.params;
@@ -480,52 +493,34 @@ export async function approveOrder(req: Request, res: Response) {
     });
 
     if (!order) return res.status(404).json({ error: '신청을 찾을 수 없습니다.' });
-    if (order.status !== 'pending') return res.status(400).json({ error: '이미 처리된 신청입니다.' });
-
-    const itemNames = orderItemNames(order.items);
 
     try {
-      await prisma.$transaction(async (tx) => {
-        const current = await tx.order.findUnique({ where: { id } });
-        if (!current || current.status !== 'pending') {
-          throw Object.assign(new Error('이미 처리된 신청입니다.'), { code: 'ALREADY_PROCESSED' });
-        }
+      const result = await prisma.$transaction(async (tx) => (
+        applyPendingItemsDecision(tx, {
+          orderId: id,
+          nextStatus: 'approved',
+          adminMemo: adminMemo || null,
+        })
+      ));
 
-        if (!current.talentDeducted) {
-          const charged = await chargeOrderTalent(tx, id, itemNames);
-          if (charged === 'insufficient') {
-            throw Object.assign(new Error('INSUFFICIENT_TALENT'), { code: 'INSUFFICIENT_TALENT' });
-          }
-        }
-
-        await tx.order.update({
-          where: { id },
-          data: { status: 'approved', adminMemo: adminMemo || null },
-        });
-
-        for (const item of order.items) {
-          if (item.product.stock > 0) {
-            await tx.product.update({
-              where: { id: item.productId },
-              data: { stock: { decrement: item.quantity } },
-            });
-          }
-        }
+      return res.json({
+        message: result.count > 1
+          ? `대기 항목 ${result.count}개가 승인되었습니다.`
+          : '신청이 승인되었습니다.',
+        count: result.count,
+        orderStatus: result.orderStatus,
       });
     } catch (error: any) {
+      const mapped = decisionErrorResponse(error);
+      if (mapped) return res.status(mapped.status).json({ error: mapped.error });
       if (error?.code === 'INSUFFICIENT_TALENT' || error?.message === 'INSUFFICIENT_TALENT') {
         const latest = await prisma.student.findUnique({ where: { id: order.studentId } });
         return res.status(400).json({
           error: `학생의 달란트가 부족합니다. (보유: ${latest?.talent ?? order.student.talent}개, 필요: ${order.totalTalent}개)`,
         });
       }
-      if (error?.code === 'ALREADY_PROCESSED') {
-        return res.status(400).json({ error: '이미 처리된 신청입니다.' });
-      }
       throw error;
     }
-
-    return res.json({ message: '신청이 승인되었습니다.' });
   } catch (error) {
     console.error('주문 승인 오류:', error);
     return res.status(500).json({ error: '승인 처리 중 오류가 발생했습니다.' });
@@ -539,42 +534,166 @@ export async function rejectOrder(req: Request, res: Response) {
 
     const order = await prisma.order.findUnique({
       where: { id },
-      include: { items: { include: { product: true } } },
+      include: { items: true },
     });
     if (!order) return res.status(404).json({ error: '신청을 찾을 수 없습니다.' });
-    if (order.status !== 'pending') return res.status(400).json({ error: '이미 처리된 신청입니다.' });
 
-    const itemNames = orderItemNames(order.items);
-    let refunded = 0;
     try {
-      refunded = await prisma.$transaction(async (tx) => {
-        const current = await tx.order.findUnique({ where: { id } });
-        if (!current || current.status !== 'pending') {
-          throw Object.assign(new Error('이미 처리된 신청입니다.'), { code: 'ALREADY_PROCESSED' });
-        }
+      const result = await prisma.$transaction(async (tx) => (
+        applyPendingItemsDecision(tx, {
+          orderId: id,
+          nextStatus: 'rejected',
+          adminMemo: adminMemo || null,
+        })
+      ));
 
-        const refund = await refundOrderTalent(tx, id, itemNames);
-        await tx.order.update({
-          where: { id },
-          data: { status: 'rejected', adminMemo: adminMemo || null },
-        });
-        return refund.amount;
+      return res.json({
+        message: result.refunded > 0
+          ? `대기 항목이 거절되었고 ${result.refunded} 달란트가 환불되었습니다.`
+          : '대기 항목이 거절되었습니다.',
+        refundedTalent: result.refunded,
+        count: result.count,
+        orderStatus: result.orderStatus,
       });
     } catch (error: any) {
-      if (error?.code === 'ALREADY_PROCESSED') {
-        return res.status(400).json({ error: '이미 처리된 신청입니다.' });
+      const mapped = decisionErrorResponse(error);
+      if (mapped) return res.status(mapped.status).json({ error: mapped.error });
+      throw error;
+    }
+  } catch (error) {
+    console.error('주문 거절 오류:', error);
+    return res.status(500).json({ error: '거절 처리 중 오류가 발생했습니다.' });
+  }
+}
+
+export async function approveOrderItem(req: Request, res: Response) {
+  try {
+    const { id, itemId } = req.params;
+    const { adminMemo } = req.body || {};
+
+    const order = await prisma.order.findUnique({
+      where: { id },
+      include: { student: true, items: true },
+    });
+    if (!order) return res.status(404).json({ error: '신청을 찾을 수 없습니다.' });
+    if (!order.items.some((item) => item.id === itemId)) {
+      return res.status(404).json({ error: '신청 항목을 찾을 수 없습니다.' });
+    }
+
+    try {
+      const result = await prisma.$transaction(async (tx) => (
+        applyOrderItemDecision(tx, {
+          orderId: id,
+          itemId,
+          nextStatus: 'approved',
+          adminMemo: adminMemo || null,
+        })
+      ));
+
+      return res.json({
+        message: result.itemName
+          ? `'${result.itemName}' 항목이 승인되었습니다.`
+          : '항목이 승인되었습니다.',
+        orderStatus: result.orderStatus,
+      });
+    } catch (error: any) {
+      const mapped = decisionErrorResponse(error);
+      if (mapped) return res.status(mapped.status).json({ error: mapped.error });
+      if (error?.code === 'INSUFFICIENT_TALENT' || error?.message === 'INSUFFICIENT_TALENT') {
+        const latest = await prisma.student.findUnique({ where: { id: order.studentId } });
+        return res.status(400).json({
+          error: `학생의 달란트가 부족합니다. (보유: ${latest?.talent ?? order.student.talent}개, 필요: ${order.totalTalent}개)`,
+        });
       }
       throw error;
     }
-
-    return res.json({
-      message: refunded > 0
-        ? `신청이 거절되었고 ${refunded} 달란트가 환불되었습니다.`
-        : '신청이 거절되었습니다.',
-      refundedTalent: refunded,
-    });
   } catch (error) {
-    console.error('주문 거절 오류:', error);
+    console.error('항목 승인 오류:', error);
+    return res.status(500).json({ error: '승인 처리 중 오류가 발생했습니다.' });
+  }
+}
+
+export async function cancelOrderItem(req: Request, res: Response) {
+  try {
+    const { id, itemId } = req.params;
+    const { adminMemo } = req.body || {};
+
+    const order = await prisma.order.findUnique({
+      where: { id },
+      include: { items: true },
+    });
+    if (!order) return res.status(404).json({ error: '신청을 찾을 수 없습니다.' });
+    if (!order.items.some((item) => item.id === itemId)) {
+      return res.status(404).json({ error: '신청 항목을 찾을 수 없습니다.' });
+    }
+
+    try {
+      const result = await prisma.$transaction(async (tx) => (
+        applyOrderItemDecision(tx, {
+          orderId: id,
+          itemId,
+          nextStatus: 'cancelled',
+          adminMemo: typeof adminMemo === 'string' ? adminMemo.trim().slice(0, 300) : null,
+          cancelledBy: 'admin',
+        })
+      ));
+
+      return res.json({
+        message: result.refunded > 0
+          ? `'${result.itemName || '항목'}' 항목이 취소되었고 ${result.refunded} 달란트가 환불되었습니다.`
+          : `'${result.itemName || '항목'}' 항목이 취소되었습니다.`,
+        refundedTalent: result.refunded,
+        orderStatus: result.orderStatus,
+      });
+    } catch (error: any) {
+      const mapped = decisionErrorResponse(error);
+      if (mapped) return res.status(mapped.status).json({ error: mapped.error });
+      throw error;
+    }
+  } catch (error) {
+    console.error('항목 취소 오류:', error);
+    return res.status(500).json({ error: '취소 처리 중 오류가 발생했습니다.' });
+  }
+}
+
+export async function rejectOrderItem(req: Request, res: Response) {
+  try {
+    const { id, itemId } = req.params;
+    const { adminMemo } = req.body || {};
+
+    const order = await prisma.order.findUnique({
+      where: { id },
+      include: { items: true },
+    });
+    if (!order) return res.status(404).json({ error: '신청을 찾을 수 없습니다.' });
+    if (!order.items.some((item) => item.id === itemId)) {
+      return res.status(404).json({ error: '신청 항목을 찾을 수 없습니다.' });
+    }
+
+    try {
+      const result = await prisma.$transaction(async (tx) => (
+        applyOrderItemDecision(tx, {
+          orderId: id,
+          itemId,
+          nextStatus: 'rejected',
+          adminMemo: adminMemo || null,
+        })
+      ));
+
+      return res.json({
+        message: result.refunded > 0
+          ? `'${result.itemName || '항목'}' 항목이 거절되었고 ${result.refunded} 달란트가 환불되었습니다.`
+          : `'${result.itemName || '항목'}' 항목이 거절되었습니다.`,
+        refundedTalent: result.refunded,
+        orderStatus: result.orderStatus,
+      });
+    } catch (error: any) {
+      const mapped = decisionErrorResponse(error);
+      if (mapped) return res.status(mapped.status).json({ error: mapped.error });
+      throw error;
+    }
+  } catch (error) {
+    console.error('항목 거절 오류:', error);
     return res.status(500).json({ error: '거절 처리 중 오류가 발생했습니다.' });
   }
 }
@@ -597,43 +716,61 @@ async function cancelOrderByActor(
     return { status: 403, error: '본인 신청만 취소할 수 있습니다.' };
   }
 
-  if (!canCancelOrder(order.status)) {
-    return { status: 400, error: cancelBlockedReason(order.status) };
+  if (!canCancelOrder(order.status, order.items, actor)) {
+    return { status: 400, error: cancelBlockedReason(order.status, order.items, actor) };
   }
 
-  const itemNames = orderItemNames(order.items);
   const memo = typeof options.adminMemo === 'string' ? options.adminMemo.trim().slice(0, 300) : '';
+  const pendingTalent = pendingTalentAmount(order.items);
   let previousStatus = order.status;
   let refundAmount = 0;
+  let cancelledCount = 0;
+  let nextStatus = order.status;
 
-  await prisma.$transaction(async (tx) => {
-    const current = await tx.order.findUnique({ where: { id: orderId } });
-    if (!current || !canCancelOrder(current.status)) {
-      throw new Error(current ? cancelBlockedReason(current.status) : '신청을 찾을 수 없습니다.');
-    }
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const current = await tx.order.findUnique({
+        where: { id: orderId },
+        include: { items: true },
+      });
+      if (!current || !canCancelOrder(current.status, current.items, actor)) {
+        throw Object.assign(
+          new Error(current ? cancelBlockedReason(current.status, current.items, actor) : '신청을 찾을 수 없습니다.'),
+          { code: current ? 'ALREADY_PROCESSED' : 'NOT_FOUND' },
+        );
+      }
 
-    previousStatus = current.status;
-    const refund = await refundOrderTalent(tx, orderId, itemNames);
-    refundAmount = refund.amount;
-
-    await tx.order.update({
-      where: { id: orderId },
-      data: {
-        status: 'cancelled',
+      previousStatus = current.status;
+      return applyPendingItemsDecision(tx, {
+        orderId,
+        nextStatus: 'cancelled',
+        adminMemo: actor === 'admin' ? memo : undefined,
         cancelledBy: actor,
-        cancelledAt: new Date(),
-        ...(actor === 'admin' && memo ? { adminMemo: memo } : {}),
-      },
+      });
     });
-  });
+    refundAmount = result.refunded;
+    cancelledCount = result.count;
+    nextStatus = result.orderStatus;
+  } catch (error: any) {
+    if (error?.code === 'NOT_FOUND') {
+      return { status: 404, error: error.message };
+    }
+    return { status: 400, error: error.message || '취소 처리 중 오류가 발생했습니다.' };
+  }
+
+  const label = actor === 'admin' ? '항목' : '대기 항목';
+  const refundMessage = refundAmount > 0
+    ? `${label}이 취소되었고 ${refundAmount} 달란트가 환불되었습니다.`
+    : `${label}이 취소되었습니다.`;
 
   return {
     status: 200,
-    message: refundAmount > 0
-      ? `신청이 취소되었고 ${refundAmount} 달란트가 환불되었습니다.`
-      : '신청이 취소되었습니다.',
+    message: refundMessage,
     refundedTalent: refundAmount,
+    cancelledCount,
+    pendingTalent,
     previousStatus,
+    orderStatus: nextStatus,
   };
 }
 

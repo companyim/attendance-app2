@@ -29,6 +29,9 @@ router.get('/orders', requireAdmin, shopController.getAllOrders);
 router.get('/orders/export-excel', requireAdmin, shopController.exportOrdersExcel);
 router.put('/orders/:id/approve', requireAdmin, shopController.approveOrder);
 router.put('/orders/:id/reject', requireAdmin, shopController.rejectOrder);
+router.put('/orders/:id/items/:itemId/approve', requireAdmin, shopController.approveOrderItem);
+router.put('/orders/:id/items/:itemId/reject', requireAdmin, shopController.rejectOrderItem);
+router.put('/orders/:id/items/:itemId/cancel', requireAdmin, shopController.cancelOrderItem);
 router.put('/orders/:id/cancel-admin', requireAdmin, shopController.cancelOrderByAdmin);
 
 export default router;

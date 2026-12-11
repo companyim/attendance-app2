@@ -186,6 +186,43 @@ async function migrateMessageDirection(client) {
 }
 
 /**
+ * 주문 항목별 승인/거절 상태. 추가만 하고, 기존 항목은 주문 상태로 맞춘다.
+ * 행 삭제 없이 컬럼만 더한다.
+ */
+async function migrateOrderItemStatus(client) {
+  const { rows: itemTable } = await client.query(`
+    SELECT table_name FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'order_items'
+  `);
+  if (itemTable.length === 0) {
+    console.log('[PreBuild] order_items table missing - skip item status');
+    return;
+  }
+
+  await client.query(`
+    ALTER TABLE "order_items"
+    ADD COLUMN IF NOT EXISTS "status" TEXT NOT NULL DEFAULT 'pending'
+  `);
+  await client.query(`
+    ALTER TABLE "order_items"
+    ADD COLUMN IF NOT EXISTS "admin_memo" TEXT
+  `);
+  await client.query(`
+    CREATE INDEX IF NOT EXISTS "order_items_status_idx" ON "order_items"("status")
+  `);
+
+  const backfilled = await client.query(`
+    UPDATE "order_items" AS oi
+    SET "status" = o."status"
+    FROM "orders" AS o
+    WHERE oi."order_id" = o."id"
+      AND o."status" IN ('approved', 'rejected', 'cancelled')
+      AND oi."status" = 'pending'
+  `);
+  console.log(`[PreBuild] order_items.status ready (backfilled ${backfilled.rowCount} rows from order status)`);
+}
+
+/**
  * 쇼핑몰 로그인 공지 테이블. 추가만 하고 기존 행은 건드리지 않는다.
  */
 async function migrateShopNotices(client) {
@@ -227,6 +264,7 @@ async function migrate() {
     await migrateShopTalentChargeColumns(client);
     await migrateMessageDirection(client);
     await migrateShopNotices(client);
+    await migrateOrderItemStatus(client);
   } catch (err) {
     console.error('[PreBuild] Migration error:', err.message);
     process.exitCode = 1;

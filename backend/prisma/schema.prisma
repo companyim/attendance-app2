@@ -157,7 +157,7 @@ model Product {
 model Order {
   id          String    @id @default(uuid())
   studentId   String    @map("student_id")
-  status      String    @default("pending") // 'pending' | 'approved' | 'rejected' | 'cancelled'
+  status      String    @default("pending") // 'pending' | 'approved' | 'rejected' | 'cancelled' | 'partial'
   totalTalent Int       @map("total_talent")
   studentMemo String?   @map("student_memo")
   adminMemo   String?   @map("admin_memo")
@@ -179,16 +179,19 @@ model Order {
 
 // 주문 항목 테이블
 model OrderItem {
-  id           String @id @default(uuid())
-  orderId      String @map("order_id")
-  productId    String @map("product_id")
-  quantity     Int    @default(1)
-  priceAtOrder Int    @map("price_at_order")
+  id           String  @id @default(uuid())
+  orderId      String  @map("order_id")
+  productId    String  @map("product_id")
+  quantity     Int     @default(1)
+  priceAtOrder Int     @map("price_at_order")
+  status       String  @default("pending") // 'pending' | 'approved' | 'rejected' | 'cancelled'
+  adminMemo    String? @map("admin_memo")
 
   order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([orderId], name: "order_items_order_id_idx")
+  @@index([status], name: "order_items_status_idx")
   @@map("order_items")
 }
 
