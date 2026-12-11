@@ -26,12 +26,27 @@ export function shopOrderRefundReason(orderId: string, itemNames: string): strin
     : shopOrderRefundReasonPrefix(orderId);
 }
 
+export function shopOrderItemRefundReasonPrefix(orderId: string, itemId: string): string {
+  return `상품 신청 항목 환불 (주문 ${orderId} 항목 ${itemId})`;
+}
+
+export function shopOrderItemRefundReason(orderId: string, itemId: string, itemName: string): string {
+  const name = itemName.trim();
+  return name
+    ? `${shopOrderItemRefundReasonPrefix(orderId, itemId)}: ${name}`
+    : shopOrderItemRefundReasonPrefix(orderId, itemId);
+}
+
 export function isShopOrderSpendReason(reason: string, orderId: string): boolean {
   return reason.startsWith(shopOrderSpendReasonPrefix(orderId));
 }
 
 export function isShopOrderRefundReason(reason: string, orderId: string): boolean {
   return reason.startsWith(shopOrderRefundReasonPrefix(orderId));
+}
+
+export function isShopOrderItemRefundReason(reason: string, orderId: string, itemId: string): boolean {
+  return reason.startsWith(shopOrderItemRefundReasonPrefix(orderId, itemId));
 }
 
 /**
@@ -43,13 +58,18 @@ export function pendingOrderChargeAction(
   talentDeducted: boolean,
 ): PendingOrderChargeAction {
   if (talentDeducted) return 'skip-already';
-  if (status === 'approved') return 'mark-approved-only';
+  if (status === 'approved' || status === 'partial') return 'mark-approved-only';
   if (status === 'pending') return 'charge';
   return 'skip-not-pending';
 }
 
 export function shouldRefundOrderTalent(status: string, talentDeducted: boolean): boolean {
-  if (status === 'approved') return false;
+  if (status === 'approved' || status === 'partial') return false;
+  return talentDeducted;
+}
+
+export function shouldRefundItemTalent(itemStatus: string, talentDeducted: boolean): boolean {
+  if (itemStatus !== 'pending' && itemStatus !== 'approved') return false;
   return talentDeducted;
 }
 

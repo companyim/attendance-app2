@@ -8,6 +8,7 @@ interface OrderItem {
   id: string;
   quantity: number;
   priceAtOrder: number;
+  status?: string;
   product: { name: string; imageUrl: string | null; imageUrls?: string[] };
 }
 
@@ -26,9 +27,20 @@ interface Order {
 const STATUS_MAP: Record<string, { label: string; color: string }> = {
   pending: { label: '대기중', color: 'bg-yellow-100 text-yellow-700' },
   approved: { label: '승인', color: 'bg-green-100 text-green-700' },
+  partial: { label: '부분 승인', color: 'bg-teal-100 text-teal-700' },
   rejected: { label: '거절', color: 'bg-red-100 text-red-700' },
   cancelled: { label: '취소', color: 'bg-gray-100 text-gray-600' },
 };
+
+function itemStatus(item: OrderItem) {
+  return item.status || 'pending';
+}
+
+function pendingTalent(order: Order) {
+  return order.items
+    .filter((item) => itemStatus(item) === 'pending')
+    .reduce((sum, item) => sum + item.priceAtOrder * item.quantity, 0);
+}
 
 export default function ShopOrders() {
   const { refreshStudent } = useShop();
@@ -56,16 +68,17 @@ export default function ShopOrders() {
   };
 
   const handleCancel = async (order: Order) => {
-    const willRefund = order.talentDeducted !== false;
+    const refund = pendingTalent(order);
+    const willRefund = order.talentDeducted !== false && refund > 0;
     const refundHint = willRefund
-      ? `\n${order.totalTalent} 달란트가 환불됩니다.`
-      : '';
-    if (!confirm(`이 신청을 취소할까요?${refundHint}`)) return;
+      ? `\n대기 항목 ${refund} 달란트가 환불됩니다. 승인된 항목은 취소할 수 없습니다.`
+      : '\n대기 항목만 취소됩니다. 승인된 항목은 그대로 둡니다.';
+    if (!confirm(`대기 중인 항목을 취소할까요?${refundHint}`)) return;
 
     setCancelling(order.id);
     try {
       const res = await shopApi.put(`/shop/orders/${order.id}/cancel`);
-      alert(res.data.message || '신청이 취소되었습니다.');
+      alert(res.data.message || '대기 항목이 취소되었습니다.');
       const refreshed = await shopApi.get('/shop/orders/my');
       setOrders(refreshed.data.orders);
       await refreshStudent();
@@ -93,6 +106,8 @@ export default function ShopOrders() {
       <div className="space-y-3">
         {orders.map(order => {
           const st = STATUS_MAP[order.status] || STATUS_MAP.pending;
+          const hasPending = order.items.some((item) => itemStatus(item) === 'pending');
+          const hasApproved = order.items.some((item) => itemStatus(item) === 'approved');
           return (
             <div key={order.id} className="bg-white rounded-xl p-4 shadow-sm border">
               <div className="flex items-center justify-between mb-3">
@@ -100,47 +115,63 @@ export default function ShopOrders() {
                 <span className="text-xs text-gray-400">{formatDate(order.createdAt)}</span>
               </div>
               <div className="space-y-2">
-                {order.items.map(item => (
-                  <div key={item.id} className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden">
-                      {item.product.imageUrl ? (
-                        <ZoomableImage
-                          src={item.product.imageUrl}
-                          srcs={gallerySrcs(item.product)}
-                          alt={item.product.name}
-                          wrapperClassName="w-full h-full"
-                          imgClassName="w-full h-full object-cover rounded-lg"
-                        />
-                      ) : (
-                        <span className="text-lg">🎁</span>
-                      )}
+                {order.items.map(item => {
+                  const status = itemStatus(item);
+                  const itemSt = STATUS_MAP[status] || STATUS_MAP.pending;
+                  return (
+                    <div key={item.id} className="flex items-center gap-3">
+                      <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden">
+                        {item.product.imageUrl ? (
+                          <ZoomableImage
+                            src={item.product.imageUrl}
+                            srcs={gallerySrcs(item.product)}
+                            alt={item.product.name}
+                            wrapperClassName="w-full h-full"
+                            imgClassName="w-full h-full object-cover rounded-lg"
+                          />
+                        ) : (
+                          <span className="text-lg">🎁</span>
+                        )}
+                      </div>
+                      <span className="text-sm flex-1">{item.product.name}</span>
+                      <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${itemSt.color}`}>
+                        {itemSt.label}
+                      </span>
+                      <span className="text-xs text-gray-500">x{item.quantity}</span>
+                      <span className="text-sm text-amber-600 font-medium">{item.priceAtOrder * item.quantity}🪙</span>
                     </div>
-                    <span className="text-sm flex-1">{item.product.name}</span>
-                    <span className="text-xs text-gray-500">x{item.quantity}</span>
-                    <span className="text-sm text-amber-600 font-medium">{item.priceAtOrder * item.quantity}🪙</span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
               <div className="mt-3 pt-3 border-t flex justify-between items-center gap-3">
                 <span className="text-sm text-gray-500">합계</span>
                 <span className="font-bold text-amber-600">{order.totalTalent}🪙</span>
               </div>
-              {order.status === 'pending' && (
+              {hasPending && (
                 <button
                   type="button"
                   onClick={() => handleCancel(order)}
                   disabled={cancelling === order.id}
                   className="mt-3 w-full py-2 text-sm rounded-lg border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50"
                 >
-                  {cancelling === order.id ? '취소 중...' : order.talentDeducted !== false ? '취소하고 달란트 환불' : '신청 취소'}
+                  {cancelling === order.id
+                    ? '취소 중...'
+                    : order.talentDeducted !== false
+                      ? '대기 항목 취소하고 달란트 환불'
+                      : '대기 항목 취소'}
                 </button>
               )}
-              {order.status === 'approved' && (
-                <p className="mt-2 text-xs text-gray-500">승인된 신청은 취소할 수 없습니다.</p>
+              {hasApproved && (
+                <p className="mt-2 text-xs text-gray-500">승인된 항목은 학생이 취소할 수 없습니다. 대기 항목만 취소됩니다.</p>
               )}
               {order.status === 'cancelled' && (
                 <p className="mt-2 text-xs text-gray-500">
                   {order.cancelledBy === 'admin' ? '관리자가 취소했습니다.' : '학생이 취소했습니다.'}
+                </p>
+              )}
+              {order.status === 'partial' && order.cancelledBy && (
+                <p className="mt-2 text-xs text-gray-500">
+                  일부 항목은 {order.cancelledBy === 'admin' ? '관리자가' : '학생이'} 취소했습니다.
                 </p>
               )}
               {order.studentMemo && <p className="mt-2 text-xs text-gray-600 bg-amber-50 p-2 rounded whitespace-pre-wrap">요청사항: {order.studentMemo}</p>}

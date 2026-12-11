@@ -80,7 +80,7 @@ let talentCategorySummary: TalentRecategorizeSummary | null = null;
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
-    version: 'shop-talent-categories-2026-12-08',
+    version: 'shop-item-approve-2026-12-12',
     timestamp: new Date().toISOString(),
     overlapRestore: overlapRestoreSummary,
     shopTalentCharge: shopTalentChargeSummary,
