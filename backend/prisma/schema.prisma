@@ -142,6 +142,7 @@ model Product {
   talentPrice Int      @map("talent_price")
   category    String   @default("0~20달란트")
   stock       Int      @default(0)
+  isSoldOut   Boolean  @default(false) @map("is_sold_out")
   isActive    Boolean  @default(true) @map("is_active")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")

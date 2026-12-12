@@ -18,6 +18,7 @@ interface CartItem {
   imageUrls?: string[];
   quantity: number;
   stock: number;
+  isSoldOut?: boolean;
 }
 
 interface ShopStatus {
@@ -95,6 +96,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   };
 
   const addToCart = (item: Omit<CartItem, 'quantity'>) => {
+    if (item.isSoldOut) return;
     setCart(prev => {
       const existing = prev.find(c => c.productId === item.productId);
       if (existing) {
@@ -106,9 +108,13 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     });
   };
 
-  const removeFromCart = (productId: string) => {
-    setCart(prev => prev.filter(c => c.productId !== productId));
-  };
+  const removeFromCart = useCallback((productId: string) => {
+    setCart(prev => (
+      prev.some(c => c.productId === productId)
+        ? prev.filter(c => c.productId !== productId)
+        : prev
+    ));
+  }, []);
 
   const updateQuantity = (productId: string, quantity: number) => {
     if (quantity <= 0) {

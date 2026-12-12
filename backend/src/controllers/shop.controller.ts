@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import ExcelJS from 'exceljs';
 import prisma from '../config/database';
 import { categoryFromTalentPrice, shopFilterCategories } from '../utils/shopCategories';
+import { parseOptionalBoolean, soldOutOrderError } from '../utils/shopSoldOut';
 import {
   canCancelOrder,
   cancelActorLabel,
@@ -158,7 +159,7 @@ export async function getCategories(req: Request, res: Response) {
 
 export async function createProduct(req: Request, res: Response) {
   try {
-    const { name, description, imageUrl, imageUrls, talentPrice, stock } = req.body;
+    const { name, description, imageUrl, imageUrls, talentPrice, stock, isSoldOut } = req.body;
 
     if (!name || talentPrice === undefined) {
       return res.status(400).json({ error: '상품명과 달란트 가격은 필수입니다.' });
@@ -174,6 +175,7 @@ export async function createProduct(req: Request, res: Response) {
         talentPrice: price,
         category: categoryFromTalentPrice(price),
         stock: parseInt(stock, 10) || 0,
+        isSoldOut: parseOptionalBoolean(isSoldOut) ?? false,
       },
     });
 
@@ -187,7 +189,8 @@ export async function createProduct(req: Request, res: Response) {
 export async function updateProduct(req: Request, res: Response) {
   try {
     const { id } = req.params;
-    const { name, description, imageUrl, imageUrls, talentPrice, stock, isActive } = req.body;
+    const { name, description, imageUrl, imageUrls, talentPrice, stock, isActive, isSoldOut } = req.body;
+    const soldOut = parseOptionalBoolean(isSoldOut);
     const parsedImageUrls = parseImageUrls(imageUrls);
 
     const existing = await prisma.product.findUnique({ where: { id } });
@@ -208,6 +211,7 @@ export async function updateProduct(req: Request, res: Response) {
         category: categoryFromTalentPrice(nextPrice),
         ...(stock !== undefined && { stock: parseInt(stock, 10) }),
         ...(isActive !== undefined && { isActive }),
+        ...(soldOut !== undefined && { isSoldOut: soldOut }),
       },
     });
 
@@ -262,6 +266,10 @@ export async function createOrder(req: Request, res: Response) {
     for (const item of items) {
       const product = productMap.get(item.productId)!;
       const qty = parseInt(item.quantity, 10) || 1;
+
+      if (product.isSoldOut) {
+        return res.status(400).json({ error: soldOutOrderError(product.name) });
+      }
 
       if (product.stock > 0 && product.stock < qty) {
         return res.status(400).json({ error: `'${product.name}'의 재고가 부족합니다. (남은 수량: ${product.stock})` });

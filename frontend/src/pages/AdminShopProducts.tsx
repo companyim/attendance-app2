@@ -22,6 +22,7 @@ interface Product {
   talentPrice: number;
   category: string;
   stock: number;
+  isSoldOut?: boolean;
   isActive: boolean;
 }
 
@@ -74,6 +75,7 @@ export default function AdminShopProducts() {
     talentPrice: '',
     category: DEFAULT_TALENT_CATEGORY,
     stock: '',
+    isSoldOut: false,
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -106,10 +108,11 @@ export default function AdminShopProducts() {
         talentPrice: String(product.talentPrice),
         category: categoryFromTalentPrice(product.talentPrice),
         stock: String(product.stock),
+        isSoldOut: product.isSoldOut === true,
       });
     } else {
       setEditing(null);
-      setForm({ name: '', description: '', imageUrl: '', imageUrls: [], talentPrice: '', category: DEFAULT_TALENT_CATEGORY, stock: '' });
+      setForm({ name: '', description: '', imageUrl: '', imageUrls: [], talentPrice: '', category: DEFAULT_TALENT_CATEGORY, stock: '', isSoldOut: false });
     }
     setError('');
     setIsModalOpen(true);
@@ -284,6 +287,7 @@ export default function AdminShopProducts() {
                   <div className="flex items-center gap-2">
                     <h3 className="font-medium">{product.name}</h3>
                     <span className="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-600">{product.category}</span>
+                    {product.isSoldOut && <span className="text-xs px-2 py-0.5 rounded bg-gray-800 text-white">품절</span>}
                     {!product.isActive && <span className="text-xs px-2 py-0.5 rounded bg-red-100 text-red-600">비활성</span>}
                   </div>
                   <p className="text-sm text-gray-500">
@@ -422,6 +426,18 @@ export default function AdminShopProducts() {
               <input type="number" value={form.stock} onChange={e => setForm({ ...form, stock: e.target.value })} className="w-full p-2 border rounded-lg" min="0" />
             </div>
           </div>
+          <label className="flex items-start gap-2">
+            <input
+              type="checkbox"
+              checked={form.isSoldOut}
+              onChange={e => setForm({ ...form, isSoldOut: e.target.checked })}
+              className="mt-1 h-4 w-4 shrink-0 rounded border-gray-300"
+            />
+            <span>
+              <span className="font-medium whitespace-nowrap">품절</span>
+              <span className="block text-xs text-gray-400 mt-0.5">학생 목록에 보이되 담을 수 없습니다. 재고 0은 그대로 무제한입니다.</span>
+            </span>
+          </label>
           <div>
             <label className="block mb-1 font-medium">카테고리</label>
             <select

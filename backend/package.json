@@ -15,6 +15,7 @@
     "test:order-status": "tsx src/utils/orderStatus.test.ts",
     "test:shop-talent": "tsx src/utils/shopTalent.test.ts",
     "test:shop-categories": "tsx src/utils/shopCategories.test.ts",
+    "test:shop-sold-out": "tsx src/utils/shopSoldOut.test.ts",
     "test:message-payload": "tsx src/utils/messagePayload.test.ts",
     "test:shop-notice-payload": "tsx src/utils/shopNoticePayload.test.ts",
     "test:statistics-helpers": "tsx src/utils/statisticsHelpers.test.ts",
