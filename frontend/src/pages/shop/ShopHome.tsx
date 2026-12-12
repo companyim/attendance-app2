@@ -4,6 +4,7 @@ import { useShop } from '../../contexts/ShopContext';
 import ZoomableImage from '../../components/shop/ZoomableImage';
 import { gallerySrcs } from '../../utils/productImages';
 import { compareCategories, shopFilterCategories } from '../../utils/shopCategories';
+import { isAddToCartBlocked, isSoldOutProduct } from '../../utils/shopSoldOut';
 
 interface Product {
   id: string;
@@ -14,6 +15,7 @@ interface Product {
   talentPrice: number;
   category: string;
   stock: number;
+  isSoldOut?: boolean;
 }
 
 const SORT_OPTIONS = [
@@ -69,7 +71,7 @@ export default function ShopHome() {
   const [selectedCategory, setSelectedCategory] = useState('');
   const [sortBy, setSortBy] = useState<SortKey>('category');
   const [loading, setLoading] = useState(true);
-  const { addToCart, cart, shopStatus } = useShop();
+  const { addToCart, cart, removeFromCart, shopStatus } = useShop();
 
   useEffect(() => {
     async function load() {
@@ -90,6 +92,10 @@ export default function ShopHome() {
     load();
   }, []);
 
+  useEffect(() => {
+    products.filter(isSoldOutProduct).forEach((product) => removeFromCart(product.id));
+  }, [products, removeFromCart]);
+
   const getCartQty = (productId: string) => {
     const item = cart.find(c => c.productId === productId);
     return item?.quantity || 0;
@@ -97,12 +103,12 @@ export default function ShopHome() {
 
   const renderCard = (product: Product) => {
     const inCart = getCartQty(product.id);
-    const outOfStock = product.stock > 0 && product.stock <= inCart;
-    const disabled = outOfStock || !shopStatus.isOpen;
+    const soldOut = isAddToCartBlocked(product, inCart);
+    const disabled = soldOut || !shopStatus.isOpen;
 
     return (
       <div key={product.id} className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition">
-        <div className="aspect-square bg-gray-100 flex items-center justify-center">
+        <div className="aspect-square bg-gray-100 flex items-center justify-center relative">
           {product.imageUrl ? (
             <ZoomableImage
               src={product.imageUrl}
@@ -114,6 +120,9 @@ export default function ShopHome() {
           ) : (
             <span className="text-4xl text-gray-300">🎁</span>
           )}
+          {isSoldOutProduct(product) && (
+            <span className="absolute top-2 left-2 z-10 text-xs font-medium px-2 py-0.5 rounded bg-gray-900/80 text-white">품절</span>
+          )}
         </div>
         <div className="p-3">
           <h3 className="font-medium text-gray-800 text-sm truncate">{product.name}</h3>
@@ -122,7 +131,7 @@ export default function ShopHome() {
           )}
           <div className="flex items-center justify-between mt-2">
             <span className="text-amber-600 font-bold text-sm">{product.talentPrice}🪙</span>
-            {product.stock > 0 && (
+            {!isSoldOutProduct(product) && product.stock > 0 && (
               <span className="text-xs text-gray-400">남은 수량: {product.stock}</span>
             )}
           </div>
@@ -134,6 +143,7 @@ export default function ShopHome() {
               imageUrl: product.imageUrl || undefined,
               imageUrls: Array.isArray(product.imageUrls) ? product.imageUrls : [],
               stock: product.stock,
+              isSoldOut: product.isSoldOut,
             })}
             disabled={disabled}
             className={`w-full mt-2 py-2 rounded-lg text-sm font-medium transition ${
@@ -142,7 +152,7 @@ export default function ShopHome() {
                 : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
             }`}
           >
-            {!shopStatus.isOpen ? '쇼핑몰 닫힘' : outOfStock ? '품절' : inCart ? `담김 (${inCart})` : '담기'}
+            {!shopStatus.isOpen ? '쇼핑몰 닫힘' : soldOut ? '품절' : inCart ? `담김 (${inCart})` : '담기'}
           </button>
         </div>
       </div>
