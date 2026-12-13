@@ -3,6 +3,7 @@ import shopApi from '../../services/shopApi';
 import ZoomableImage from '../../components/shop/ZoomableImage';
 import { gallerySrcs } from '../../utils/productImages';
 import { useShop } from '../../contexts/ShopContext';
+import { displayOrderStatus, itemStatusValue } from '../../utils/orderStatus';
 
 interface OrderItem {
   id: string;
@@ -33,7 +34,7 @@ const STATUS_MAP: Record<string, { label: string; color: string }> = {
 };
 
 function itemStatus(item: OrderItem) {
-  return item.status || 'pending';
+  return itemStatusValue(item);
 }
 
 function pendingTalent(order: Order) {
@@ -105,7 +106,8 @@ export default function ShopOrders() {
       <h2 className="text-lg font-bold mb-4">신청 내역</h2>
       <div className="space-y-3">
         {orders.map(order => {
-          const st = STATUS_MAP[order.status] || STATUS_MAP.pending;
+          const orderStatus = displayOrderStatus(order);
+          const st = STATUS_MAP[orderStatus] || STATUS_MAP.pending;
           const hasPending = order.items.some((item) => itemStatus(item) === 'pending');
           const hasApproved = order.items.some((item) => itemStatus(item) === 'approved');
           return (
@@ -164,12 +166,12 @@ export default function ShopOrders() {
               {hasApproved && (
                 <p className="mt-2 text-xs text-gray-500">승인된 항목은 학생이 취소할 수 없습니다. 대기 항목만 취소됩니다.</p>
               )}
-              {order.status === 'cancelled' && (
+              {orderStatus === 'cancelled' && (
                 <p className="mt-2 text-xs text-gray-500">
                   {order.cancelledBy === 'admin' ? '관리자가 취소했습니다.' : '학생이 취소했습니다.'}
                 </p>
               )}
-              {order.status === 'partial' && order.cancelledBy && (
+              {orderStatus === 'partial' && order.cancelledBy && (
                 <p className="mt-2 text-xs text-gray-500">
                   일부 항목은 {order.cancelledBy === 'admin' ? '관리자가' : '학생이'} 취소했습니다.
                 </p>

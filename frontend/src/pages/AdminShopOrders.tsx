@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import api from '../services/api';
 import Button from '../components/common/Button';
+import { displayOrderStatus, filterOrdersByDisplayStatus, itemStatusValue } from '../utils/orderStatus';
 
 interface OrderItem {
   id: string;
@@ -56,7 +57,7 @@ const CANCELLED_BY_LABEL: Record<string, string> = {
 };
 
 function itemStatus(item: OrderItem) {
-  return item.status || 'pending';
+  return itemStatusValue(item);
 }
 
 function refundableTalent(order: Order) {
@@ -77,9 +78,8 @@ export default function AdminShopOrders() {
 
   const fetchOrders = async () => {
     try {
-      const params = filter ? `?status=${filter}` : '';
-      const res = await api.get(`/shop/orders${params}`);
-      setOrders(res.data.orders);
+      const res = await api.get('/shop/orders');
+      setOrders(filterOrdersByDisplayStatus(res.data.orders || [], filter || null));
     } catch (e) {
       console.error(e);
     } finally {
@@ -187,7 +187,9 @@ export default function AdminShopOrders() {
     }
   };
 
-  const pendingCount = orders.filter(o => o.status === 'pending').length;
+  const pendingCount = orders.filter((order) =>
+    order.items.some((item) => itemStatus(item) === 'pending'),
+  ).length;
   const pendingItemCount = orders.reduce(
     (sum, order) => sum + order.items.filter((item) => itemStatus(item) === 'pending').length,
     0,
@@ -228,14 +230,15 @@ export default function AdminShopOrders() {
       ) : (
         <div className="space-y-3">
           {orders.map(order => {
+            const orderStatus = displayOrderStatus(order);
             const hasPending = order.items.some((item) => itemStatus(item) === 'pending');
             const hasApproved = order.items.some((item) => itemStatus(item) === 'approved');
             return (
             <div key={order.id} className="bg-white rounded-lg shadow-sm p-4 border">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
-                  <span className={`text-xs px-2 py-1 rounded-full font-medium ${STATUS_STYLE[order.status] || STATUS_STYLE.pending}`}>
-                    {STATUS_LABEL[order.status] || order.status}
+                  <span className={`text-xs px-2 py-1 rounded-full font-medium ${STATUS_STYLE[orderStatus] || STATUS_STYLE.pending}`}>
+                    {STATUS_LABEL[orderStatus] || orderStatus}
                   </span>
                   <span className="font-medium">{order.student.name}</span>
                   {order.student.baptismName && <span className="text-gray-400 text-sm">({order.student.baptismName})</span>}
@@ -321,10 +324,10 @@ export default function AdminShopOrders() {
               {(hasPending || hasApproved) && (
                 <p className="mt-2 text-xs text-gray-500">관리자는 승인 항목도 취소하면 달란트가 환불됩니다. 학생은 대기 항목만 취소할 수 있습니다.</p>
               )}
-              {order.status === 'cancelled' && order.cancelledBy && (
+              {orderStatus === 'cancelled' && order.cancelledBy && (
                 <p className="mt-2 text-xs text-gray-500">{CANCELLED_BY_LABEL[order.cancelledBy] || '취소됨'}</p>
               )}
-              {order.status === 'partial' && order.cancelledBy && (
+              {orderStatus === 'partial' && order.cancelledBy && (
                 <p className="mt-2 text-xs text-gray-500">
                   일부 항목은 {order.cancelledBy === 'admin' ? '관리자가' : '학생이'} 취소했습니다.
                 </p>

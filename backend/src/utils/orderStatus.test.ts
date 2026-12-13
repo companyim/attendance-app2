@@ -3,6 +3,8 @@ import {
   cancellableItems,
   cancellableTalentAmount,
   deriveOrderStatus,
+  displayOrderStatus,
+  filterOrdersByDisplayStatus,
   formatOrderItemLine,
   itemTalentAmount,
   orderHoldsTalent,
@@ -13,7 +15,11 @@ assert.equal(deriveOrderStatus([]), 'pending');
 assert.equal(deriveOrderStatus([{ status: 'pending' }]), 'pending');
 assert.equal(
   deriveOrderStatus([{ status: 'pending' }, { status: 'approved' }]),
-  'pending',
+  'partial',
+);
+assert.equal(
+  deriveOrderStatus([{ status: 'pending' }, { status: 'approved' }, { status: 'rejected' }]),
+  'partial',
 );
 assert.equal(deriveOrderStatus([{ status: 'approved' }]), 'approved');
 assert.equal(deriveOrderStatus([{ status: 'rejected' }]), 'rejected');
@@ -33,6 +39,44 @@ assert.equal(
 assert.equal(
   deriveOrderStatus([{ status: 'approved' }, { status: 'approved' }]),
   'approved',
+);
+assert.equal(
+  deriveOrderStatus([{ status: 'pending' }, { status: 'rejected' }]),
+  'pending',
+);
+assert.equal(
+  deriveOrderStatus([{ status: '' }, { status: 'approved' }]),
+  'partial',
+);
+
+assert.equal(
+  displayOrderStatus({ status: 'approved', items: [] }),
+  'approved',
+);
+assert.equal(
+  displayOrderStatus({
+    status: 'pending',
+    items: [{ status: 'approved' }, { status: 'pending' }],
+  }),
+  'partial',
+);
+
+const filtered = filterOrdersByDisplayStatus(
+  [
+    { status: 'pending', items: [{ status: 'pending' }] },
+    { status: 'pending', items: [{ status: 'approved' }, { status: 'pending' }] },
+    { status: 'approved', items: [] },
+  ],
+  'partial',
+);
+assert.equal(filtered.length, 1);
+assert.equal(filtered[0].status, 'partial');
+assert.equal(
+  filterOrdersByDisplayStatus(
+    [{ status: 'approved', items: [] }],
+    'approved',
+  ).length,
+  1,
 );
 
 assert.equal(itemTalentAmount({ priceAtOrder: 10, quantity: 2 }), 20);

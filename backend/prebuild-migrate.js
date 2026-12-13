@@ -223,6 +223,45 @@ async function migrateOrderItemStatus(client) {
 }
 
 /**
+ * 승인 항목과 대기·거절·취소 항목이 섞인 주문을 부분 승인으로 맞춘다.
+ * 항목이 없는 옛 승인 건은 그대로 둔다.
+ */
+async function migratePartialOrderStatus(client) {
+  const { rows: orderTable } = await client.query(`
+    SELECT table_name FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'orders'
+  `);
+  if (orderTable.length === 0) {
+    console.log('[PreBuild] orders table missing - skip partial status');
+    return;
+  }
+
+  const { rows: itemCols } = await client.query(`
+    SELECT column_name FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'order_items' AND column_name = 'status'
+  `);
+  if (itemCols.length === 0) {
+    console.log('[PreBuild] order_items.status missing - skip partial status');
+    return;
+  }
+
+  const updated = await client.query(`
+    UPDATE "orders" AS o
+    SET "status" = 'partial', "updated_at" = CURRENT_TIMESTAMP
+    WHERE EXISTS (
+      SELECT 1 FROM "order_items" i
+      WHERE i."order_id" = o."id" AND i."status" = 'approved'
+    )
+    AND EXISTS (
+      SELECT 1 FROM "order_items" i
+      WHERE i."order_id" = o."id" AND i."status" <> 'approved'
+    )
+    AND o."status" IS DISTINCT FROM 'partial'
+  `);
+  console.log(`[PreBuild] orders.status partial backfill (${updated.rowCount} rows)`);
+}
+
+/**
  * 쇼핑몰 로그인 공지 테이블. 추가만 하고 기존 행은 건드리지 않는다.
  */
 async function migrateShopNotices(client) {
@@ -265,6 +304,7 @@ async function migrate() {
     await migrateMessageDirection(client);
     await migrateShopNotices(client);
     await migrateOrderItemStatus(client);
+    await migratePartialOrderStatus(client);
   } catch (err) {
     console.error('[PreBuild] Migration error:', err.message);
     process.exitCode = 1;
