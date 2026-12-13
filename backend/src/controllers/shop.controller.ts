@@ -9,7 +9,13 @@ import {
   cancelBlockedReason,
   type CancelActor,
 } from '../utils/orderCancel';
-import { ORDER_STATUS_LABEL, formatOrderItemLine, pendingTalentAmount } from '../utils/orderStatus';
+import {
+  ORDER_STATUS_LABEL,
+  displayOrderStatus,
+  filterOrdersByDisplayStatus,
+  formatOrderItemLine,
+  pendingTalentAmount,
+} from '../utils/orderStatus';
 import {
   applyOrderItemDecision,
   applyPendingItemsDecision,
@@ -355,7 +361,7 @@ export async function getMyOrders(req: Request, res: Response) {
       orderBy: { createdAt: 'desc' },
     });
 
-    return res.json({ orders });
+    return res.json({ orders: filterOrdersByDisplayStatus(orders) });
   } catch (error) {
     console.error('내 주문 조회 오류:', error);
     return res.status(500).json({ error: '신청 내역 조회 중 오류가 발생했습니다.' });
@@ -367,11 +373,9 @@ export async function getMyOrders(req: Request, res: Response) {
 export async function getAllOrders(req: Request, res: Response) {
   try {
     const { status } = req.query;
-    const where: any = {};
-    if (status) where.status = status;
+    const statusFilter = typeof status === 'string' ? status : '';
 
     const orders = await prisma.order.findMany({
-      where,
       include: {
         student: true,
         items: { include: { product: true } },
@@ -379,7 +383,9 @@ export async function getAllOrders(req: Request, res: Response) {
       orderBy: { createdAt: 'desc' },
     });
 
-    return res.json({ orders });
+    return res.json({
+      orders: filterOrdersByDisplayStatus(orders, statusFilter || null),
+    });
   } catch (error) {
     console.error('주문 목록 조회 오류:', error);
     return res.status(500).json({ error: '신청 목록 조회 중 오류가 발생했습니다.' });
@@ -389,17 +395,16 @@ export async function getAllOrders(req: Request, res: Response) {
 export async function exportOrdersExcel(req: Request, res: Response) {
   try {
     const { status } = req.query;
-    const where: any = {};
-    if (status) where.status = status;
+    const statusFilter = typeof status === 'string' ? status : '';
 
-    const orders = await prisma.order.findMany({
-      where,
+    const fetched = await prisma.order.findMany({
       include: {
         student: true,
         items: { include: { product: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
+    const orders = filterOrdersByDisplayStatus(fetched, statusFilter || null);
 
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet('상품 신청 현황');
@@ -428,7 +433,7 @@ export async function exportOrdersExcel(req: Request, res: Response) {
         baptismName: order.student.baptismName || '',
         items: order.items.map((item) => formatOrderItemLine(item)).join(', '),
         totalTalent: order.totalTalent,
-        status: ORDER_STATUS_LABEL[order.status] || order.status,
+        status: ORDER_STATUS_LABEL[displayOrderStatus(order)] || displayOrderStatus(order),
         cancelledBy: cancelActorLabel(order.cancelledBy),
         cancelledAt: order.cancelledAt ? formatKst(order.cancelledAt) : '',
         studentMemo: order.studentMemo || '',
