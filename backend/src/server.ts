@@ -6,9 +6,9 @@ import prisma, { connectDatabase, disconnectDatabase } from './config/database';
 import { migrateDepartmentRelation } from './scripts/migrateDepartments';
 import { migrateAttendanceScope } from './scripts/migrateAttendanceScope';
 import { restoreDepartmentOverlap, OverlapRestoreSummary } from './scripts/restoreDepartmentOverlap';
-import { ensureMagicCollectionGallery } from './scripts/ensureMagicGallery';
 import { chargePendingOrderTalent, ShopTalentChargeSummary } from './scripts/chargePendingOrderTalent';
 import { recategorizeProductsByTalentPrice, TalentRecategorizeSummary } from './scripts/recategorizeProductsByTalent';
+import { purgeShopImagesOnce, ShopImagePurgeSummary } from './scripts/purgeShopImages';
 import { getAdminPasswordFromEnv, syncAdminPasswordHash } from './utils/adminPassword';
 import { errorHandler } from './middleware/error.middleware';
 import authRoutes from './routes/auth.routes';
@@ -76,15 +76,17 @@ let overlapRestoreSummary: Pick<
 
 let shopTalentChargeSummary: ShopTalentChargeSummary | null = null;
 let talentCategorySummary: TalentRecategorizeSummary | null = null;
+let shopImagePurgeSummary: ShopImagePurgeSummary | null = null;
 
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
-    version: 'shop-item-approve-2026-12-12',
+    version: 'cloudinary-image-delete-2026-12-25',
     timestamp: new Date().toISOString(),
     overlapRestore: overlapRestoreSummary,
     shopTalentCharge: shopTalentChargeSummary,
     talentCategories: talentCategorySummary,
+    shopImagePurge: shopImagePurgeSummary,
   });
 });
 
@@ -133,7 +135,11 @@ async function startServer() {
     console.error('[OverlapRestore] 시작 시 복구 실패:', error.message);
   }
 
-  await ensureMagicCollectionGallery();
+  try {
+    shopImagePurgeSummary = await purgeShopImagesOnce();
+  } catch (error: any) {
+    console.error('[ShopImages] 시작 시 사진 정리 실패:', error.message);
+  }
 
   try {
     talentCategorySummary = await recategorizeProductsByTalentPrice();

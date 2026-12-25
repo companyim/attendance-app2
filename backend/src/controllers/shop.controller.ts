@@ -21,6 +21,7 @@ import {
   applyPendingItemsDecision,
   chargeOrderTalent,
 } from '../utils/shopOrderTalent';
+import { collectImageUrls, destroyImageUrls, urlsRemoved } from '../utils/cloudinaryImages';
 
 // 서버 시간대와 무관하게 한국 시간으로 표기한다
 function formatKst(date: Date, withTime = true) {
@@ -205,6 +206,12 @@ export async function updateProduct(req: Request, res: Response) {
     }
 
     const nextPrice = talentPrice !== undefined ? parseInt(talentPrice, 10) : existing.talentPrice;
+    const nextImageUrl = imageUrl !== undefined ? (imageUrl || null) : existing.imageUrl;
+    const nextImageUrls = parsedImageUrls !== undefined ? parsedImageUrls : existing.imageUrls;
+    const removedUrls = urlsRemoved(
+      collectImageUrls(existing),
+      collectImageUrls({ imageUrl: nextImageUrl, imageUrls: nextImageUrls }),
+    );
 
     const product = await prisma.product.update({
       where: { id },
@@ -221,6 +228,10 @@ export async function updateProduct(req: Request, res: Response) {
       },
     });
 
+    if (removedUrls.length > 0) {
+      await destroyImageUrls(removedUrls);
+    }
+
     return res.json(product);
   } catch (error) {
     console.error('상품 수정 오류:', error);
@@ -230,7 +241,13 @@ export async function updateProduct(req: Request, res: Response) {
 
 export async function deleteProduct(req: Request, res: Response) {
   try {
+    const existing = await prisma.product.findUnique({ where: { id: req.params.id } });
+    if (!existing) {
+      return res.status(404).json({ error: '상품을 찾을 수 없습니다.' });
+    }
+
     await prisma.product.delete({ where: { id: req.params.id } });
+    await destroyImageUrls(collectImageUrls(existing));
     return res.json({ message: '상품이 삭제되었습니다.' });
   } catch (error) {
     console.error('상품 삭제 오류:', error);

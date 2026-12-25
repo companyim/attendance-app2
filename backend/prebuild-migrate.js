@@ -287,6 +287,26 @@ async function migrateShopNotices(client) {
   console.log('[PreBuild] shop_notices table ready');
 }
 
+/**
+ * 상품사진 일회성 Cloudinary/DB 정리 마커. 컬럼만 추가한다.
+ */
+async function migrateShopImagePurgeId(client) {
+  const { rows } = await client.query(`
+    SELECT table_name FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'shop_settings'
+  `);
+  if (rows.length === 0) {
+    console.log('[PreBuild] shop_settings missing - skip shop_image_purge_id');
+    return;
+  }
+
+  await client.query(`
+    ALTER TABLE "shop_settings"
+    ADD COLUMN IF NOT EXISTS "shop_image_purge_id" TEXT
+  `);
+  console.log('[PreBuild] shop_settings.shop_image_purge_id ready');
+}
+
 async function migrate() {
   const url = process.env.DATABASE_URL;
   if (!url || url.startsWith('file:')) {
@@ -305,6 +325,7 @@ async function migrate() {
     await migrateShopNotices(client);
     await migrateOrderItemStatus(client);
     await migratePartialOrderStatus(client);
+    await migrateShopImagePurgeId(client);
   } catch (err) {
     console.error('[PreBuild] Migration error:', err.message);
     process.exitCode = 1;

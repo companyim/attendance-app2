@@ -124,10 +124,11 @@ model TalentTransaction {
 
 // 쇼핑몰 설정 테이블 (단일 행)
 model ShopSetting {
-  id            String   @id @default("default")
-  isOpen        Boolean  @default(true) @map("is_open")
-  closedMessage String?  @map("closed_message")
-  updatedAt     DateTime @updatedAt @map("updated_at")
+  id               String   @id @default("default")
+  isOpen           Boolean  @default(true) @map("is_open")
+  closedMessage    String?  @map("closed_message")
+  shopImagePurgeId String?  @map("shop_image_purge_id")
+  updatedAt        DateTime @updatedAt @map("updated_at")
 
   @@map("shop_settings")
 }

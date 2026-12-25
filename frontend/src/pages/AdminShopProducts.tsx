@@ -83,6 +83,8 @@ export default function AdminShopProducts() {
   const [uploadingExtra, setUploadingExtra] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const extraFileInputRef = useRef<HTMLInputElement>(null);
+  const sessionUploadsRef = useRef<Set<string>>(new Set());
+  const savedOnCloseRef = useRef(false);
 
   const fetchProducts = async () => {
     try {
@@ -115,7 +117,40 @@ export default function AdminShopProducts() {
       setForm({ name: '', description: '', imageUrl: '', imageUrls: [], talentPrice: '', category: DEFAULT_TALENT_CATEGORY, stock: '', isSoldOut: false });
     }
     setError('');
+    savedOnCloseRef.current = false;
+    sessionUploadsRef.current.clear();
     setIsModalOpen(true);
+  };
+
+  const originalImageUrls = () => new Set(
+    [editing?.imageUrl, ...(editing?.imageUrls || [])].filter((url): url is string => Boolean(url))
+  );
+
+  const destroyUploadedImage = async (url: string) => {
+    if (!url) return;
+    try {
+      await api.delete('/upload/image', { data: { url } });
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const destroyRemoteImage = (url: string) => {
+    if (!url) return;
+    void destroyUploadedImage(url);
+    sessionUploadsRef.current.delete(url);
+  };
+
+  const closeModal = () => {
+    if (!savedOnCloseRef.current) {
+      const originals = originalImageUrls();
+      for (const url of sessionUploadsRef.current) {
+        if (!originals.has(url)) void destroyUploadedImage(url);
+      }
+    }
+    sessionUploadsRef.current.clear();
+    savedOnCloseRef.current = false;
+    setIsModalOpen(false);
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -133,7 +168,11 @@ export default function AdminShopProducts() {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
 
-      setForm(prev => ({ ...prev, imageUrl: res.data.url }));
+      const nextUrl = res.data.url as string;
+      sessionUploadsRef.current.add(nextUrl);
+      const previousUrl = form.imageUrl;
+      if (previousUrl && previousUrl !== nextUrl) destroyRemoteImage(previousUrl);
+      setForm(prev => ({ ...prev, imageUrl: nextUrl }));
     } catch (err: any) {
       setError(err.response?.data?.error || '이미지 업로드에 실패했습니다.');
     } finally {
@@ -163,6 +202,7 @@ export default function AdminShopProducts() {
       for (const file of files) {
         urls.push(await uploadImageFile(file));
       }
+      urls.forEach(url => sessionUploadsRef.current.add(url));
       setForm(prev => ({
         ...prev,
         imageUrls: [...prev.imageUrls, ...urls].filter((url, i, arr) => arr.indexOf(url) === i),
@@ -175,7 +215,14 @@ export default function AdminShopProducts() {
     }
   };
 
+  const removeMainImage = () => {
+    if (form.imageUrl) destroyRemoteImage(form.imageUrl);
+    setForm({ ...form, imageUrl: '' });
+  };
+
   const removeExtraImage = (index: number) => {
+    const url = form.imageUrls[index];
+    if (url) destroyRemoteImage(url);
     setForm(prev => ({
       ...prev,
       imageUrls: prev.imageUrls.filter((_, i) => i !== index),
@@ -199,6 +246,8 @@ export default function AdminShopProducts() {
       } else {
         await api.post('/shop/products', data);
       }
+      savedOnCloseRef.current = true;
+      sessionUploadsRef.current.clear();
       setIsModalOpen(false);
       fetchProducts();
     } catch (err: any) {
@@ -308,7 +357,7 @@ export default function AdminShopProducts() {
         </div>
       )}
 
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editing ? '상품 수정' : '상품 추가'}>
+      <Modal isOpen={isModalOpen} onClose={closeModal} title={editing ? '상품 수정' : '상품 추가'}>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block mb-1 font-medium">상품명 *</label>
@@ -332,7 +381,7 @@ export default function AdminShopProducts() {
                   />
                   <button
                     type="button"
-                    onClick={() => setForm({ ...form, imageUrl: '' })}
+                    onClick={removeMainImage}
                     className="absolute top-1 right-1 z-10 w-6 h-6 bg-red-500 text-white rounded-full text-xs flex items-center justify-center hover:bg-red-600"
                   >
                     X
@@ -351,7 +400,11 @@ export default function AdminShopProducts() {
                 <input
                   type="text"
                   value={form.imageUrl}
-                  onChange={e => setForm({ ...form, imageUrl: e.target.value })}
+                  onChange={e => {
+                    const nextUrl = e.target.value;
+                    if (form.imageUrl && form.imageUrl !== nextUrl) destroyRemoteImage(form.imageUrl);
+                    setForm({ ...form, imageUrl: nextUrl });
+                  }}
                   className="flex-1 p-2 border rounded-lg text-sm"
                   placeholder="또는 이미지 URL 직접 입력"
                 />
@@ -454,7 +507,7 @@ export default function AdminShopProducts() {
           </div>
           {error && <div className="text-red-600 text-sm">{error}</div>}
           <div className="flex gap-2 justify-end">
-            <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>취소</Button>
+            <Button type="button" variant="secondary" onClick={closeModal}>취소</Button>
             <Button type="submit" isLoading={saving}>저장</Button>
           </div>
         </form>
