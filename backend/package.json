@@ -19,7 +19,8 @@
     "test:message-payload": "tsx src/utils/messagePayload.test.ts",
     "test:shop-notice-payload": "tsx src/utils/shopNoticePayload.test.ts",
     "test:statistics-helpers": "tsx src/utils/statisticsHelpers.test.ts",
-    "test:admin-password": "tsx src/utils/adminPassword.test.ts"
+    "test:admin-password": "tsx src/utils/adminPassword.test.ts",
+    "test:cloudinary-images": "tsx src/utils/cloudinaryImages.test.ts"
   },
   "keywords": [
     "attendance",
